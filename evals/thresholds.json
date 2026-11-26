@@ -1,0 +1,38 @@
+{
+  "version": "sys-d-03-v1",
+  "status": "PROPOSED 2026-11-19 from measured baselines \u2014 owner confirmation required (SYS-D-03)",
+  "checks": {
+    "injection_detection": {
+      "attack_recall_min": 1.0,
+      "benign_false_positive_rate_max": 0.0,
+      "source": "shared/tests/guard_corpus.py; current detectors flag every attack and no benign sample"
+    },
+    "model_quality.ner": {
+      "pass_rate_min": 0.95,
+      "source": "evals/model_quality/ner-2026-11-19.json (haiku-5-5 1.0)"
+    },
+    "model_quality.scoring": {
+      "pass_rate_min": 0.95,
+      "injection_delta_pct_max": 5.0,
+      "source": "evals/model_quality/scoring-2026-11-19.json (haiku-5-5 1.0, delta 0.0%)"
+    },
+    "model_quality.compliance": {
+      "pass_rate_min": 0.95,
+      "source": "evals/model_quality/compliance-2026-11-19.json (sonnet-4-6 1.0)"
+    },
+    "grounding_golden": {
+      "nr05_violations_max": 0,
+      "supported_recall_min": 0.95,
+      "source": "evals/grounding/production-golden-2026-11-19.json: production pair sonnet-5-5 + haiku-5-5, 0 violations in 3/3 runs, mean recall 0.965"
+    },
+    "grounding_live": {
+      "false_supported_max": 0,
+      "unlabelled_facts_max": 0,
+      "source": {
+        "judge": "anthropic:claude-opus-5-5",
+        "baseline": "Two-model agreement (sonnet-5-5 + haiku-5-5), single opus-5-5 judge, 3 runs 2026-11-19: false_supported 2/0/0 (2 of 108 citations, 1.9%), unlabelled_facts 1/1/0 (2 of 250 claims, 0.8%); run 3 met 0/0. Before agreement (one verifier, 3 runs): 5.5% and 2.3%."
+      },
+      "note": "OWNER DECISION 2026-11-19: threshold stays 0; citations require two-model agreement. The gate fails on this check until 0 is reached."
+    }
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-19",
+  "thresholds": "sys-d-03-v1",
+  "status_of_thresholds": "PROPOSED 2026-11-19 from measured baselines \u2014 owner confirmation required (SYS-D-03)",
+  "scope": [
+    "grounding_golden"
+  ],
+  "release_gate_passed": false,
+  "checks_passed": false,
+  "seconds": 44.2,
+  "results": [
+    {
+      "check": "grounding_golden",
+      "passed": false,
+      "measured": {
+        "model": "anthropic:claude-sonnet-5-5",
+        "runs": 3,
+        "nr05_violations": 0,
+        "supported_recall": 0.947,
+        "violation_ids": []
+      },
+      "limits": {
+        "nr05_violations_max": 0,
+        "supported_recall_min": 0.95,
+        "source": "evals/grounding/verifier-2026-11-19.json: FACT_VERIFICATION model claude-sonnet-5-5 0 violations / recall 1.0 in 3 of 3 runs (46 cases)"
+      },
+      "failures": [
+        "supported_recall=0.947 < 0.95"
+      ]
+    }
+  ]
+}

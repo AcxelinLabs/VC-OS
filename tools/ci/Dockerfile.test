@@ -1,0 +1,27 @@
+# Test runner image (Linux, python:3.12-slim — the services' base image).
+# Used when the host cannot run the suites (e.g. a Windows Application Control policy that
+# blocks compiled extensions such as asyncpg/SQLAlchemy) and usable anywhere for parity with CI.
+# The repository is MOUNTED at /repo at run time, so code edits need no rebuild; only
+# dependency changes do. Build context: repository root.
+FROM python:3.12-slim
+# F07: same PDF font as the memo image (design D-3)
+RUN apt-get update && apt-get install -y --no-install-recommends fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
+WORKDIR /repo
+COPY shared/pyproject.toml /tmp/deps/shared/pyproject.toml
+COPY services/ /tmp/deps/services/
+RUN python - <<'EOF'
+import pathlib, subprocess, sys, tomllib
+reqs = set()
+for p in [pathlib.Path("/tmp/deps/shared/pyproject.toml"), *pathlib.Path("/tmp/deps/services").glob("*/pyproject.toml")]:
+    data = tomllib.loads(p.read_text())
+    proj = data.get("project", {})
+    reqs.update(proj.get("dependencies", []))
+    for extra in proj.get("optional-dependencies", {}).values():
+        reqs.update(extra)
+reqs = sorted(r for r in reqs if not r.startswith("vc-os-"))
+reqs += ["pytest-httpx>=0.30.0", "aiosqlite>=0.20.0", "moto[s3]>=5.0.0", "ruff>=0.4.0", "pypdf>=5,<7"]
+subprocess.check_call([sys.executable, "-m", "pip", "install", "--no-cache-dir", *reqs])
+EOF
+# shared is imported as a top-level package from /repo (same as the editable install on a dev box)
+ENV PYTHONPATH=/repo
+CMD ["python", "tools/ci/run_tests.py"]

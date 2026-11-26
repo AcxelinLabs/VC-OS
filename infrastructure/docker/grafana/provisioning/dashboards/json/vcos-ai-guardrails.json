@@ -1,0 +1,494 @@
+{
+  "uid": "vcos-ai-guardrails",
+  "title": "VC-OS AI guardrails & model routing",
+  "description": "Guarded model calls, guard findings, review flags, latency and web-search outcomes, C4 quarantines and agent-guard decisions. Labels are content-free (no tenant ids). Alerts: infrastructure/docker/prometheus/rules/vcos-ai.rules.yml.",
+  "schemaVersion": 39,
+  "version": 2,
+  "editable": false,
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "refresh": "30s",
+  "tags": [
+    "vcos",
+    "ai",
+    "guardrails"
+  ],
+  "panels": [
+    {
+      "id": 1,
+      "type": "table",
+      "title": "Firing / pending AI alerts",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 6
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "ALERTS{alertname=~\"Vcos.*\"}",
+          "instant": true,
+          "format": "table"
+        }
+      ],
+      "options": {
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "Value": true,
+              "__name__": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Guarded calls by decision (per minute)",
+      "gridPos": {
+        "x": 0,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (decision) (rate(vcos_guard_calls_total[5m])) * 60",
+          "legendFormat": "{{decision}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Guard findings by guard (per minute)",
+      "gridPos": {
+        "x": 12,
+        "y": 6,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (guard) (rate(vcos_guard_findings_total[5m])) * 60",
+          "legendFormat": "{{guard}}"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "p95 model latency by purpose and model (s)",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, purpose, model) (rate(vcos_llm_call_seconds_bucket[10m])))",
+          "legendFormat": "{{purpose}} {{model}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Results needing human review / output retries (per hour)",
+      "gridPos": {
+        "x": 12,
+        "y": 14,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (purpose) (rate(vcos_guard_review_required_total[30m])) * 3600",
+          "legendFormat": "review {{purpose}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (purpose) (rate(vcos_guard_output_retries_total[30m])) * 3600",
+          "legendFormat": "retry {{purpose}}"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Web searches by status (per minute)",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (status, purpose) (rate(vcos_web_search_total[5m])) * 60",
+          "legendFormat": "{{status}} {{purpose}}"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "Documents quarantined (C4) and admin decisions (per hour)",
+      "gridPos": {
+        "x": 0,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (file_type) (rate(vcos_documents_quarantined_total[1h])) * 3600",
+          "legendFormat": "quarantined {{file_type}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (decision) (rate(vcos_quarantine_decisions_total[1h])) * 3600",
+          "legendFormat": "decision {{decision}}"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "timeseries",
+      "title": "Agent workflow calls by decision (per minute)",
+      "gridPos": {
+        "x": 12,
+        "y": 30,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (workflow_type, decision) (rate(vcos_agent_calls_total[5m])) * 60",
+          "legendFormat": "{{workflow_type}} {{decision}}"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "stat",
+      "title": "Platform AI cost, last 7 days (USD, catalog prices)",
+      "gridPos": {
+        "x": 0,
+        "y": 38,
+        "w": 8,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD",
+          "decimals": 2
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum(increase(vcos_llm_cost_usd_total[7d]))",
+          "legendFormat": "Models"
+        },
+        {
+          "refId": "B",
+          "expr": "sum(increase(vcos_tool_cost_usd_total[7d]))",
+          "legendFormat": "Paid tools"
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "timeseries",
+      "title": "AI cost per hour by model / tool (USD)",
+      "gridPos": {
+        "x": 8,
+        "y": 38,
+        "w": 16,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (model) (increase(vcos_llm_cost_usd_total[1h]))",
+          "legendFormat": "{{model}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (tool) (increase(vcos_tool_cost_usd_total[1h]))",
+          "legendFormat": "{{tool}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 11,
+      "type": "timeseries",
+      "title": "Model tokens per hour by model and kind",
+      "gridPos": {
+        "x": 0,
+        "y": 46,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (model, kind) (increase(vcos_llm_tokens_total[1h]))",
+          "legendFormat": "{{model}} {{kind}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short"
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 12,
+      "type": "timeseries",
+      "title": "Gateway decisions by reason (per minute)",
+      "gridPos": {
+        "x": 12,
+        "y": 46,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (decision, reason) (rate(vcos_gateway_decisions_total[5m])) * 60",
+          "legendFormat": "{{decision}} {{reason}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum (rate(vcos_gateway_fallbacks_total[5m])) * 60",
+          "legendFormat": "fallbacks"
+        },
+        {
+          "refId": "C",
+          "expr": "sum (rate(vcos_gateway_escalations_total[5m])) * 60",
+          "legendFormat": "escalations"
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "timeseries",
+      "title": "Usage records published / dropped (per hour)",
+      "gridPos": {
+        "x": 0,
+        "y": 54,
+        "w": 24,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (kind) (increase(vcos_usage_records_published_total[1h]))",
+          "legendFormat": "published {{kind}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (reason) (increase(vcos_usage_records_dropped_total[1h]))",
+          "legendFormat": "dropped {{reason}}"
+        }
+      ]
+    },
+    {
+      "id": 14,
+      "type": "timeseries",
+      "title": "Admin actions and Keycloak admin calls (per hour)",
+      "gridPos": {
+        "x": 0,
+        "y": 62,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (action) (increase(vcos_admin_actions_total[1h]))",
+          "legendFormat": "{{action}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (outcome) (increase(vcos_keycloak_admin_calls_total[1h]))",
+          "legendFormat": "keycloak {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 15,
+      "type": "timeseries",
+      "title": "Notifications created / budget alerts / policy reads (per hour)",
+      "gridPos": {
+        "x": 12,
+        "y": 62,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (kind) (increase(vcos_notifications_created_total[1h]))",
+          "legendFormat": "notification {{kind}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (threshold) (increase(vcos_budget_alerts_total[1h]))",
+          "legendFormat": "budget {{threshold}}%"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (outcome) (increase(vcos_tenant_policy_reads_total[1h]))",
+          "legendFormat": "policy read {{outcome}}"
+        }
+      ]
+    },
+    {
+      "id": 16,
+      "type": "timeseries",
+      "title": "Memo approvals: transitions and ignored decisions (per hour)",
+      "gridPos": {
+        "x": 0,
+        "y": 70,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (transition) (increase(vcos_memo_approval_transitions_total[1h]))",
+          "legendFormat": "{{transition}}"
+        },
+        {
+          "refId": "B",
+          "expr": "sum by (reason) (increase(vcos_memo_decisions_ignored_total[1h]))",
+          "legendFormat": "ignored {{reason}}"
+        },
+        {
+          "refId": "C",
+          "expr": "sum by (action_type) (increase(vcos_approval_items_created_total[1h]))",
+          "legendFormat": "items created {{action_type}}"
+        }
+      ]
+    },
+    {
+      "id": 17,
+      "type": "timeseries",
+      "title": "Memo exports by format and outcome (per hour)",
+      "gridPos": {
+        "x": 12,
+        "y": 70,
+        "w": 12,
+        "h": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "vcos-prometheus"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (format, outcome) (increase(vcos_memo_exports_total[1h]))",
+          "legendFormat": "{{format}} {{outcome}}"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,89 @@
+# VC-OS model routing policy (specs F19-NR-02…08, NR-15…17; design §3 approved by the owner
+# 2026-11-19). Evaluated by shared/llm/policy.py: rules are checked in order, the FIRST match
+# decides; no match → DENY NO_RULE (deny by default, NR-03).
+#
+# Selection after ALLOW (shared/llm/gateway.py, NR-15): among active catalog models of the rule's
+# classes that may receive the request's data class, the CHEAPEST whose measured quality for the
+# task type is >= the floor below. Measured below the floor → never chosen. If no candidate has a
+# measurement for the task type, the class order is used and the decision is marked "provisional"
+# (audited and counted) until the task type is measured (F19-T11). C3 data → self-hosted models
+# only (owner decision 2026-11-19); none meeting the floor → DENY QUALITY_FLOOR_UNMET.
+version: "2026-11-23.1"
+
+quality_floors:
+  extraction_precise: 0.95
+  analysis: 0.95
+  fact_verification: 0.95
+  fact_verification_second: 0.95
+  # F05 (2026-11-23): share of generated suggestions that cite a real slide/page of the founder's deck
+  # and add no fact the deck does not state (tools/eval/model_quality.py improvement_memo)
+  improvement_memo: 0.80
+
+# Model classes per task type, in default (provisional) order; the second entry is the escalation
+# tier when a response fails validation (NR-17).
+task_classes:
+  embedding: [local-embed]
+  extraction: [local-small, api-small]
+  classification: [local-small, api-small]
+  summarize_short: [local-small, api-small]
+  extraction_precise: [api-small, api-mid]
+  analysis: [api-mid, api-large]
+  memo_draft: [api-mid, api-large]
+  risk_review: [api-mid, api-large]
+  scoring: [api-mid, api-large]
+  fact_verification: [api-mid]
+  fact_verification_second: [api-small]
+  ic_memo: [api-large, api-mid]
+  complex_reasoning: [api-large, api-mid]
+  improvement_memo: [api-mid, local-small]
+
+rules:
+  - id: c4-prohibited
+    when: {data_class: [C4]}
+    decision: DENY
+    reason: C4_PROHIBITED
+
+  - id: embeddings
+    when: {task_type: [embedding]}
+    decision: ALLOW
+
+  - id: viewer-read-only
+    when: {roles_none: [analyst, partner, admin, service], persona: [vc_user]}
+    decision: DENY
+    reason: ROLE_READ_ONLY
+
+  - id: startup-vc-only-tasks
+    when: {tenant_class: [startup], task_type: [ic_memo, complex_reasoning, analysis, memo_draft, risk_review, scoring]}
+    decision: DENY
+    reason: PERSONA_FORBIDDEN
+
+  - id: startup-improvement-memo
+    # F05: a founder admin asks for feedback on the startup's OWN documents (no VC data, principle 6)
+    when: {tenant_class: [startup], roles_any: [admin], task_type: [improvement_memo]}
+    decision: ALLOW
+
+  - id: platform-eval
+    when: {persona: [platform_eval]}
+    decision: ALLOW
+
+  - id: system-services
+    # event consumers and scheduled jobs act for a tenant without a user (e.g. entity NER on ingest)
+    when: {persona: [system], task_type: [extraction, classification, summarize_short, extraction_precise, analysis, fact_verification, fact_verification_second]}
+    decision: ALLOW
+
+  - id: vc-partner-high-tier
+    when: {tenant_class: [vc_firm], roles_any: [partner, admin], task_type: [ic_memo, complex_reasoning]}
+    decision: ALLOW
+
+  - id: vc-analyst-ic-memo-signoff
+    when: {tenant_class: [vc_firm], roles_any: [analyst], task_type: [ic_memo]}
+    decision: REQUIRE_APPROVAL
+    reason: PARTNER_SIGNOFF
+
+  - id: vc-generation
+    when:
+      tenant_class: [vc_firm]
+      roles_any: [analyst, partner, admin]
+      task_type: [extraction, classification, summarize_short, extraction_precise, analysis, memo_draft,
+                  risk_review, scoring, fact_verification, fact_verification_second]
+    decision: ALLOW

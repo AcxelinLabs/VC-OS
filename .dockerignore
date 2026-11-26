@@ -1,0 +1,31 @@
+# Root .dockerignore — applies to every backend service build (context: . in docker-compose.yml)
+# Keeps build context small so `docker compose build` is fast on a laptop.
+
+.git
+.gitignore
+**/__pycache__
+**/*.pyc
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+**/*.egg-info
+**/.venv
+**/venv
+
+# Frontend — has its own .dockerignore for its own build context, but also
+# excluded here so backend service builds never pay to send it across.
+frontend/node_modules
+frontend/.next
+frontend/out
+
+docs/
+*.md
+!README.md
+
+.env
+.env.*
+!.env.example
+
+.vscode
+.idea
+.DS_Store

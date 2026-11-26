@@ -1,0 +1,10 @@
+# Grafana datasource (provisioned). Prometheus is the only alert channel (owner decision 2026-11-18).
+apiVersion: 1
+datasources:
+  - name: Prometheus
+    uid: vcos-prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false

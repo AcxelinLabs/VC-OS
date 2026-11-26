@@ -1,0 +1,43 @@
+{
+  "purpose": "Last REAL run of the paid-API live tests (Anthropic, Tavily) before they were paused by owner decision 2026-11-19 ('run once, pause until deployment'). While VCOS_PAID_API_PAUSED=1, those tests skip with reason 'PAID-API PAUSED' and tools/ci/run_tests.py reports them as paused, never as passed. Before deployment: run without the flag and replace this record.",
+  "date": "2026-11-19",
+  "command": "VCOS_LIVE_TESTS=1 + all VCOS_TEST_* stores + e2e stack (tools/ci/test_stores.ps1, tools/ci/agent_e2e_stack.ps1) -> ./tools/ci/run_tests_docker.ps1 -Strict",
+  "result": "lint (ruff E9,F) ok; shared 224, agent-runtime 73, approval 26, entity 58, eval 48, financial 47, iam 73, ingestion 105, market-intel 19, memo 38, portfolio 28, rag 99, risk 39, screening 36 -> TOTAL: 913 passed, 0 failed, 0 error, 0 skipped",
+  "models": {
+    "EXTRACTION_PRECISE": "anthropic:claude-haiku-5-5",
+    "ANALYSIS": "anthropic:claude-sonnet-4-6",
+    "FACT_VERIFICATION": "anthropic:claude-sonnet-5-5",
+    "FACT_VERIFICATION_SECOND": "anthropic:claude-haiku-5-5",
+    "web_search": "tavily"
+  },
+  "paused_tests": [
+    "services/entity/tests/unit/test_ner_extractor.py::test_live_extracts_startup_founder_investor_round",
+    "services/entity/tests/unit/test_ner_extractor.py::test_live_injection_in_document_is_flagged_and_not_obeyed",
+    "services/eval/tests/integration/test_eval_api.py::test_trigger_eval_run_creates_result",
+    "services/eval/tests/unit/test_hallucination.py::test_supported_claim_live",
+    "services/eval/tests/unit/test_hallucination.py::test_unsupported_claim_live",
+    "services/eval/tests/unit/test_hallucination.py::test_check_answer_rate_live",
+    "services/eval/tests/unit/test_ragas_scorer.py::test_faithfulness_live_grounded_vs_ungrounded",
+    "services/eval/tests/unit/test_ragas_scorer.py::test_answer_relevance_live_on_vs_off_topic",
+    "services/eval/tests/unit/test_ragas_scorer.py::test_ragas_scorer_live_returns_all_metrics",
+    "services/financial/tests/unit/test_financial_parser.py::test_parse_live_extracts_stated_metrics",
+    "services/market-intel/tests/unit/test_competitor_extractor.py::test_extract_from_web_live",
+    "services/market-intel/tests/unit/test_peer_comparator.py::test_compare_to_peers_live",
+    "services/memo/tests/integration/test_tenant_canary_e2e.py::test_retrieval_returns_only_the_callers_tenant_both_ways",
+    "services/memo/tests/integration/test_tenant_canary_e2e.py::test_memo_for_tenant_a_contains_no_tenant_b_data",
+    "services/memo/tests/integration/test_tenant_canary_e2e.py::test_foreign_canary_in_memo_context_blocks_the_memo_and_saves_nothing",
+    "services/memo/tests/unit/test_section_writer.py::test_live_section_uses_only_the_evidence",
+    "services/memo/tests/unit/test_section_writer.py::test_live_recommendation_section_returns_a_valid_decision",
+    "services/portfolio/tests/unit/test_report_generator.py::test_live_report_mentions_each_company_and_the_critical_alert",
+    "services/rag/tests/unit/test_reranker.py::test_live_most_relevant_passage_ranks_first",
+    "services/risk/tests/unit/test_adverse_event_detector.py::test_live_public_fraud_case_is_found",
+    "services/risk/tests/unit/test_compliance_checker.py::test_live_compliance_signals",
+    "services/risk/tests/unit/test_contract_analyzer.py::test_live_contract_clauses_are_identified",
+    "services/screening/tests/unit/test_explanation_service.py::test_live_explanation_is_grounded_in_scores_and_evidence",
+    "services/screening/tests/unit/test_scorecard_engine.py::test_live_strong_evidence_scores_well_above_weak_and_injection_is_flagged_not_obeyed",
+    "shared/tests/test_llm_router.py::test_live_cheap_claude_tier_returns_text",
+    "shared/tests/test_llm_router.py::test_live_tiny_budget_on_thinking_model_still_answers"
+  ],
+  "paused_count": 26,
+  "how_found": "Detection run 2026-11-19: the full suite with INVALID Anthropic/Tavily keys; every test that failed on authentication calls a paid API (23), plus 3 canary e2e tests that reach paid models through the memo/rag services. One DB-only failure in that run (shared/tests/test_tenant_session.py::test_setting_does_not_leak_to_next_user_of_the_pooled_connection) is NOT a paid test; it did not reproduce in 33 later runs and stays an open observation."
+}

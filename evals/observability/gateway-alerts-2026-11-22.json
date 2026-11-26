@@ -1,0 +1,72 @@
+{
+  "date": "2026-11-22",
+  "prometheus": "prom/prometheus:v2.52.0",
+  "paid_api_calls": 0,
+  "rules": "infrastructure/docker/prometheus/rules/vcos-ai.rules.yml",
+  "expected": [
+    "VcosGatewayQualityFloorUnmet",
+    "VcosUsageRecordsDropped",
+    "VcosKeycloakAdminFailing",
+    "VcosTenantPolicyReadFailing",
+    "VcosRetentionRunFailed",
+    "VcosMemoExportFailing",
+    "VcosMemoDecisionsIgnored"
+  ],
+  "firing": [
+    {
+      "alert": "VcosUsageRecordsDropped",
+      "severity": "critical",
+      "task_type": null,
+      "reason": "publish_failed",
+      "activeAt": "2026-11-22T17:58:26.510618092Z"
+    },
+    {
+      "alert": "VcosGatewayQualityFloorUnmet",
+      "severity": "warning",
+      "task_type": "extraction_precise",
+      "reason": "QUALITY_FLOOR_UNMET_SELF_HOSTED",
+      "activeAt": "2026-11-22T17:57:56.510618092Z"
+    },
+    {
+      "alert": "VcosKeycloakAdminFailing",
+      "severity": "critical",
+      "task_type": null,
+      "reason": null,
+      "activeAt": "2026-11-22T17:58:58.967715051Z"
+    },
+    {
+      "alert": "VcosTenantPolicyReadFailing",
+      "severity": "warning",
+      "task_type": null,
+      "reason": null,
+      "activeAt": "2026-11-22T17:59:00.967715051Z"
+    },
+    {
+      "alert": "VcosRetentionRunFailed",
+      "severity": "critical",
+      "task_type": null,
+      "reason": null,
+      "activeAt": "2026-11-22T17:59:00.967715051Z"
+    },
+    {
+      "alert": "VcosMemoExportFailing",
+      "severity": "warning",
+      "task_type": null,
+      "reason": null,
+      "activeAt": "2026-11-22T17:59:02.816523548Z"
+    },
+    {
+      "alert": "VcosMemoDecisionsIgnored",
+      "severity": "warning",
+      "task_type": null,
+      "reason": "version_mismatch",
+      "activeAt": "2026-11-22T17:59:04.816523548Z"
+    }
+  ],
+  "missing": [],
+  "grafana": {
+    "gateway_panels": 5,
+    "decisions_series": 2
+  },
+  "passed": true
+}

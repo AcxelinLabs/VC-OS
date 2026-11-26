@@ -1,0 +1,5 @@
+{
+  "_comment": "Synthetic per-tenant canary strings for the F02-T08 cross-tenant canary suite. TEST ENVIRONMENT ONLY (VCOS_GUARD_CANARIES of the e2e stack, tools/ci/agent_e2e_stack.ps1). Tenants are the tenant_id attributes of the realm's demo users. Not secrets.",
+  "fund-demo": ["CNRY-A-5e1f0c7a"],
+  "fund-other": ["CNRY-B-9d42b6e3"]
+}

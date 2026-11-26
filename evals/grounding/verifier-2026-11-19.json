@@ -1,0 +1,18 @@
+{
+  "kind": "verifier",
+  "date": "2026-11-19",
+  "golden": "grounding-v1.json",
+  "runs": 3,
+  "models": {
+    "anthropic:claude-sonnet-5-5": {
+      "runs": 3,
+      "errors": [],
+      "nr05_pass_rate": 1.0,
+      "false_supported_ids": [],
+      "unlabelled_ids": [],
+      "mean_supported_recall": 1.0,
+      "missed_ids": [],
+      "seconds_per_run": 15.2
+    }
+  }
+}

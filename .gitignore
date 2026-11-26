@@ -1,0 +1,86 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+*.egg
+.venv/
+venv/
+env/
+.env
+!.env.example
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+*.xml
+
+# MyPy / Ruff
+.mypy_cache/
+.ruff_cache/
+
+# Node / Next.js
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env.local
+
+# Terraform
+infrastructure/terraform/.terraform/
+infrastructure/terraform/*.tfstate
+infrastructure/terraform/*.tfstate.backup
+infrastructure/terraform/*.tfvars
+!infrastructure/terraform/*.tfvars.example
+
+# Docker
+.docker/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Secrets
+*.pem
+*.key
+*.p12
+secrets/
+
+# Logs
+*.log
+logs/
+
+# Alembic migrations ARE versioned (corrected 2026-11-26: they were ignored, so a clone could not build the
+# database schema); only bytecode caches are ignored (see __pycache__/ above).
+
+# local per-suite test results for run_tests.py --resume
+tools/ci/.last_run.json
+
+# Playwright / Next.js local artefacts
+frontend/test-results/
+frontend/playwright-report/
+frontend/blob-report/
+*.tsbuildinfo
+node_modules/
+
+# Local assistant / editor settings (may hold personal permissions or paths)
+.claude/settings.local.json
+.claude/scheduled_tasks.lock
+.kiro/settings/
+
+# Secrets of any kind (in addition to .env above)
+.env.*
+!.env.example
+*.secret

@@ -1,0 +1,344 @@
+# Full stack — core infra + all 13 services + frontend.
+# For infra-only: docker compose -f docker-compose.infra.yml up -d
+# Optional infra add-ons (observability, workflow UI, LLM tracing, local LLM)
+# are gated behind profiles in docker-compose.infra.yml — see docs/deployment/.
+
+include:
+  - docker-compose.infra.yml
+
+x-service-defaults: &service-defaults
+  restart: unless-stopped
+  env_file: .env
+  depends_on:
+    db-setup:
+      condition: service_completed_successfully
+    postgres:
+      condition: service_healthy
+    kafka:
+      condition: service_healthy
+    redis:
+      condition: service_started
+  # No explicit `networks:` key — every service attaches to the implicit
+  # "default" network, which docker-compose.infra.yml renames to
+  # "vc-os-network" (`networks.default.name`). Previously this block listed
+  # `networks: [vc-os-network]`, referencing a network key that was never
+  # declared at the top level anywhere — Compose would have rejected the
+  # whole stack with "service refers to undefined network vc-os-network".
+  # Fixed here as part of making `docker compose up --build` actually work.
+
+x-healthcheck: &healthcheck
+  healthcheck:
+    # python:3.12-slim has no curl (found by the first full-stack run, F17, 2026-11-21)
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+    interval: 15s
+    timeout: 5s
+    retries: 5
+
+# Resource tiers — sized for a high-end laptop (target: 32GB+ RAM, 8+ cores)
+# running the full stack side by side with an IDE/browser. `cpus` is a soft
+# ceiling (Docker time-slices), not a reservation, so tier totals can exceed
+# physical core count without deadlocking — see docs/deployment/SOLUTION_DESIGN.md.
+x-res-service: &res-service        # the 12 "ordinary" FastAPI services
+  mem_limit: 768m
+  mem_reservation: 384m
+  cpus: 1.0
+
+x-res-service-heavy: &res-service-heavy   # ingestion: PDF/PPTX parsing is CPU/mem heavier
+  mem_limit: 1024m
+  mem_reservation: 512m
+  cpus: 1.5
+
+x-res-frontend: &res-frontend
+  mem_limit: 1024m
+  mem_reservation: 512m
+  cpus: 1.0
+
+services:
+  # ── Database setup (one-shot) ─────────────────────────────────────────────
+  # Roles → migrations as vcos_owner → per-service grants → checks (specs F01-T06; also
+  # F17-T08). Every app service waits for this job to finish successfully.
+  db-setup:
+    build:
+      context: .
+      dockerfile: infrastructure/docker/db-setup/Dockerfile
+    env_file: .env
+    environment:
+      VCOS_DB_ADMIN_URL: "postgresql+asyncpg://${POSTGRES_USER:-vcosadmin}:${POSTGRES_PASSWORD:-changeme_dev}@postgres:5432/vcos"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: "no"
+
+  # ── Project M: IAM ────────────────────────────────────────────────────────
+  iam:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_iam:${VCOS_SVC_DB_PASSWORD_IAM:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+      # F01-T11 tenant erasure: vcos_eraser (SELECT+DELETE, no BYPASSRLS) and the operator tenant.
+      ERASURE_DATABASE_URL: "postgresql+asyncpg://vcos_eraser:${VCOS_ERASER_DB_PASSWORD:?set VCOS_ERASER_DB_PASSWORD in .env}@postgres:5432/vcos"
+      PLATFORM_TENANT_ID: "${PLATFORM_TENANT_ID:-vcos-platform}"
+      # F29 user management (Keycloak Admin REST, client vcos-iam-admin). The default is the LOCAL dev
+      # realm's seed value (infrastructure/keycloak/realm-export.json); set it in .env everywhere else.
+      KEYCLOAK_ADMIN_CLIENT_SECRET: "${KEYCLOAK_ADMIN_CLIENT_SECRET:-dev-only-iam-admin-secret}"
+      # F04 transactional e-mail (workspace deletion confirmation): local Mailpit; deployment: owner's SMTP/SES
+      # Tenant / startup-workspace erasure (F01-T11, F04-NR-08) must reach the local object store too;
+      # without these the S3 step called real AWS and every erasure ended "incomplete" (found 2026-11-23).
+      AWS_ENDPOINT_URL: "http://object-store:8333"
+      AWS_ACCESS_KEY_ID: "vcoslocal"
+      AWS_SECRET_ACCESS_KEY: "vcoslocal_dev_only"
+      AWS_DEFAULT_REGION: "us-east-1"
+      # empty SMTP_HOST in .env = local Mailpit; then the provider port/TLS settings are ignored
+      SMTP_HOST: "${SMTP_HOST:-mailpit}"
+      SMTP_PORT: "${SMTP_HOST:+${SMTP_PORT}}"
+      SMTP_STARTTLS: "${SMTP_HOST:+${SMTP_STARTTLS:-true}}"
+      SMTP_FROM: "${SMTP_FROM:-no-reply@vcos.local}"
+    build:
+      context: .
+      dockerfile: services/iam/Dockerfile
+    ports:
+      - "8001:8000"
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  # ── Project L: Eval / Observability ──────────────────────────────────────
+  eval:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_eval:${VCOS_SVC_DB_PASSWORD_EVAL:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+    build:
+      context: .
+      dockerfile: services/eval/Dockerfile
+    ports:
+      - "8002:8000"
+
+  # ── Project A: Ingestion ──────────────────────────────────────────────────
+  ingestion:
+    <<: [*service-defaults, *healthcheck, *res-service-heavy]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_ingestion:${VCOS_SVC_DB_PASSWORD_INGESTION:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+      # F17-T07: local S3-compatible store (object-store, docker-compose.infra.yml); the browser uploads
+      # to the presigned URL on localhost. Local-only credentials.
+      AWS_ENDPOINT_URL: "http://object-store:8333"
+      AWS_PUBLIC_ENDPOINT_URL: "http://localhost:8333"
+      AWS_ACCESS_KEY_ID: "vcoslocal"
+      AWS_SECRET_ACCESS_KEY: "vcoslocal_dev_only"
+      AWS_DEFAULT_REGION: "us-east-1"
+      # every upload is virus-scanned before it is stored or parsed (owner decision 2026-11-23)
+      CLAMAV_HOST: "clamav"
+      CLAMAV_PORT: "3310"
+    build:
+      context: .
+      dockerfile: services/ingestion/Dockerfile
+    ports:
+      - "8003:8000"
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+      object-store-init:
+        condition: service_completed_successfully
+      clamav:
+        condition: service_healthy
+
+  # ── Project B: Entity Resolution ─────────────────────────────────────────
+  entity:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_entity:${VCOS_SVC_DB_PASSWORD_ENTITY:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+    build:
+      context: .
+      dockerfile: services/entity/Dockerfile
+    ports:
+      - "8004:8000"
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      neo4j:
+        condition: service_healthy
+
+  # ── Project C: RAG ────────────────────────────────────────────────────────
+  rag:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_rag:${VCOS_SVC_DB_PASSWORD_RAG:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+    build:
+      context: .
+      dockerfile: services/rag/Dockerfile
+    ports:
+      - "8005:8000"
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+
+  # ── Project E: Screening ──────────────────────────────────────────────────
+  screening:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_screening:${VCOS_SVC_DB_PASSWORD_SCREENING:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+    build:
+      context: .
+      dockerfile: services/screening/Dockerfile
+    ports:
+      - "8006:8000"
+
+  # ── Project F: Market Intel ───────────────────────────────────────────────
+  market-intel:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_market_intel:${VCOS_SVC_DB_PASSWORD_MARKET_INTEL:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+    build:
+      context: .
+      dockerfile: services/market-intel/Dockerfile
+    ports:
+      - "8007:8000"
+
+  # ── Project G: Financial ──────────────────────────────────────────────────
+  financial:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_financial:${VCOS_SVC_DB_PASSWORD_FINANCIAL:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+    build:
+      context: .
+      dockerfile: services/financial/Dockerfile
+    ports:
+      - "8008:8000"
+
+  # ── Project H: Memo ───────────────────────────────────────────────────────
+  memo:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_memo:${VCOS_SVC_DB_PASSWORD_MEMO:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+    build:
+      context: .
+      dockerfile: services/memo/Dockerfile
+    ports:
+      - "8009:8000"
+
+  # ── Project I: Portfolio ──────────────────────────────────────────────────
+  portfolio:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_portfolio:${VCOS_SVC_DB_PASSWORD_PORTFOLIO:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+    build:
+      context: .
+      dockerfile: services/portfolio/Dockerfile
+    ports:
+      - "8010:8000"
+
+  # ── Project J: Risk ───────────────────────────────────────────────────────
+  risk:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_risk:${VCOS_SVC_DB_PASSWORD_RISK:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+    build:
+      context: .
+      dockerfile: services/risk/Dockerfile
+    ports:
+      - "8011:8000"
+
+  # ── Project K: Approval ───────────────────────────────────────────────────
+  approval:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_approval:${VCOS_SVC_DB_PASSWORD_APPROVAL:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+    build:
+      context: .
+      dockerfile: services/approval/Dockerfile
+    ports:
+      - "8012:8000"
+
+  # ── Project D: Agent Runtime ──────────────────────────────────────────────
+  agent-runtime:
+    <<: [*service-defaults, *healthcheck, *res-service]
+    environment:
+      # Own least-privilege role (F01-T06); overrides DATABASE_URL from .env.
+      DATABASE_URL: "postgresql+asyncpg://svc_agent_runtime:${VCOS_SVC_DB_PASSWORD_AGENT_RUNTIME:-${VCOS_SVC_DB_PASSWORD:?set VCOS_SVC_DB_PASSWORD in .env}}@postgres:5432/vcos"
+      # F02-T10: fixed destinations for workflow calls (never taken from a request).
+      SCREENING_SERVICE_URL: http://screening:8000
+      MEMO_SERVICE_URL: http://memo:8000
+      FINANCIAL_SERVICE_URL: http://financial:8000
+      RISK_SERVICE_URL: http://risk:8000
+      MARKET_INTEL_SERVICE_URL: http://market-intel:8000
+      PORTFOLIO_SERVICE_URL: http://portfolio:8000
+    build:
+      context: .
+      dockerfile: services/agent-runtime/Dockerfile
+    ports:
+      - "8013:8000"
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      # Temporal is NOT a runtime dependency — agent-runtime uses its own
+      # bespoke workflow_engine.py, not the Temporal SDK (confirmed in
+      # docs/GAP_ANALYSIS.md §A10). Temporal is now an optional profile in
+      # docker-compose.infra.yml and is not required for agent-runtime to work.
+
+  # ── Frontend ──────────────────────────────────────────────────────────────
+  frontend:
+    <<: [*res-frontend]
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # NEXT_PUBLIC_* vars are baked in at build time by Next.js — passing
+        # them as build args (not just runtime env) is required for them to
+        # actually reach client-side code.
+        NEXT_PUBLIC_API_URL: ""   # empty: same-origin, routed via next.config.mjs rewrites
+        NEXT_PUBLIC_KEYCLOAK_URL: "http://localhost:8080"
+        NEXT_PUBLIC_KEYCLOAK_REALM: "vc-os"
+        NEXT_PUBLIC_KEYCLOAK_CLIENT: "vc-os-frontend"
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      # Server-side rewrite targets (next.config.mjs) — Docker Compose service
+      # DNS names, internal port 8000 per each service's Dockerfile CMD.
+      SCREENING_SERVICE_URL: http://screening:8000
+      MEMO_SERVICE_URL: http://memo:8000
+      FINANCIAL_SERVICE_URL: http://financial:8000
+      RISK_SERVICE_URL: http://risk:8000
+      PORTFOLIO_SERVICE_URL: http://portfolio:8000
+      APPROVAL_SERVICE_URL: http://approval:8000
+      AGENT_RUNTIME_SERVICE_URL: http://agent-runtime:8000
+      INGESTION_SERVICE_URL: http://ingestion:8000
+      EVAL_SERVICE_URL: http://eval:8000
+      IAM_SERVICE_URL: http://iam:8000
+    depends_on:
+      - iam
+      - screening
+      - memo

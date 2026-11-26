@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 770" width="1200" height="770" font-family="Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#555"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="770" fill="#ffffff"/>
+  <text x="30" y="32" font-size="20" font-weight="bold" fill="#1F3864">VC-OS — architecture and feature status (as built, with planned additions)</text>
+
+  <!-- users -->
+  <rect x="30" y="50" width="300" height="40" rx="6" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="180" y="75" font-size="12" text-anchor="middle" fill="#1a1a1a">VC-firm user (browser)</text>
+  <rect x="620" y="50" width="260" height="40" rx="6" fill="#f4cccc" stroke="#cc0000" stroke-dasharray="6 4"/>
+  <text x="750" y="75" font-size="12" text-anchor="middle" fill="#1a1a1a">Founder (browser) — startup tier, planned</text>
+  <line x1="180" y1="90" x2="180" y2="108" stroke="#555" marker-end="url(#arr)"/>
+  <line x1="750" y1="90" x2="750" y2="108" stroke="#555" marker-end="url(#arr)"/>
+
+  <!-- frontends + IdP -->
+  <rect x="30" y="110" width="570" height="54" rx="6" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="315" y="132" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">frontend — Next.js :3000 (VC-firm app)</text>
+  <text x="315" y="150" font-size="10" text-anchor="middle" fill="#333">keycloak-js login · /api/v1/* rewrites route to the right service (no API gateway)</text>
+  <rect x="620" y="110" width="260" height="54" rx="6" fill="#f4cccc" stroke="#cc0000" stroke-dasharray="6 4"/>
+  <text x="750" y="132" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">startups.vc-os.io frontend</text>
+  <text x="750" y="150" font-size="10" text-anchor="middle" fill="#333">planned — 2 weeks (Slide 12)</text>
+  <rect x="900" y="110" width="270" height="54" rx="6" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="1035" y="132" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Keycloak — realm vc-os</text>
+  <text x="1035" y="150" font-size="10" text-anchor="middle" fill="#333">JWT · roles · tenant_id · startup pool: planned</text>
+  <line x1="300" y1="164" x2="300" y2="194" stroke="#555" marker-end="url(#arr)"/>
+  <line x1="750" y1="164" x2="750" y2="194" stroke="#555" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+
+  <!-- services band -->
+  <rect x="30" y="196" width="1140" height="164" rx="8" fill="#f6f6f6" stroke="#b7b7b7"/>
+  <text x="42" y="210" font-size="10.5" fill="#444">13 FastAPI services — one container each, host ports 8001–8013 · colour = implementation status</text>
+
+  <!-- row 1 -->
+  <rect x="42" y="218" width="148" height="58" rx="5" fill="#fff2cc" stroke="#bf9000"/>
+  <text x="116" y="240" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">ingestion</text>
+  <text x="116" y="258" font-size="9.5" text-anchor="middle" fill="#333">no Gmail/Drive, no OCR</text>
+  <rect x="202" y="218" width="148" height="58" rx="5" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="276" y="240" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">entity</text>
+  <text x="276" y="258" font-size="9.5" text-anchor="middle" fill="#333">NER · graph (Neo4j)</text>
+  <rect x="362" y="218" width="148" height="58" rx="5" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="436" y="240" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">rag</text>
+  <text x="436" y="258" font-size="9.5" text-anchor="middle" fill="#333">hybrid search · citations</text>
+  <rect x="522" y="218" width="148" height="58" rx="5" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="596" y="240" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">screening</text>
+  <text x="596" y="258" font-size="9.5" text-anchor="middle" fill="#333">weighted rubric · ranking</text>
+  <rect x="682" y="218" width="148" height="58" rx="5" fill="#fff2cc" stroke="#bf9000"/>
+  <text x="756" y="240" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">market-intel</text>
+  <text x="756" y="258" font-size="9.5" text-anchor="middle" fill="#333">no GitHub/HN signals</text>
+  <rect x="842" y="218" width="148" height="58" rx="5" fill="#fff2cc" stroke="#bf9000"/>
+  <text x="916" y="240" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">financial</text>
+  <text x="916" y="258" font-size="9.5" text-anchor="middle" fill="#333">hardcoded thresholds</text>
+  <rect x="1002" y="218" width="148" height="58" rx="5" fill="#fff2cc" stroke="#bf9000"/>
+  <text x="1076" y="240" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">memo</text>
+  <text x="1076" y="258" font-size="9.5" text-anchor="middle" fill="#333">no approval / improvement</text>
+
+  <!-- row 2 -->
+  <rect x="42" y="290" width="148" height="58" rx="5" fill="#fff2cc" stroke="#bf9000"/>
+  <text x="116" y="312" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">risk</text>
+  <text x="116" y="330" font-size="9.5" text-anchor="middle" fill="#333">one-shot, no scheduler</text>
+  <rect x="202" y="290" width="148" height="58" rx="5" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="276" y="312" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">portfolio</text>
+  <text x="276" y="330" font-size="9.5" text-anchor="middle" fill="#333">health score · alerts</text>
+  <rect x="362" y="290" width="148" height="58" rx="5" fill="#fff2cc" stroke="#bf9000"/>
+  <text x="436" y="312" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">approval</text>
+  <text x="436" y="330" font-size="9.5" text-anchor="middle" fill="#333">no doc links; notif stub</text>
+  <rect x="522" y="290" width="148" height="58" rx="5" fill="#fff2cc" stroke="#bf9000"/>
+  <text x="596" y="312" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">agent-runtime</text>
+  <text x="596" y="330" font-size="9.5" text-anchor="middle" fill="#333">no human checkpoints</text>
+  <rect x="682" y="290" width="148" height="58" rx="5" fill="#fff2cc" stroke="#bf9000"/>
+  <text x="756" y="312" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">iam</text>
+  <text x="756" y="330" font-size="9.5" text-anchor="middle" fill="#333">RBAC/ABAC; no RLS</text>
+  <rect x="842" y="290" width="148" height="58" rx="5" fill="#fff2cc" stroke="#bf9000"/>
+  <text x="916" y="312" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">eval</text>
+  <text x="916" y="330" font-size="9.5" text-anchor="middle" fill="#333">RAG-quality, no outcomes</text>
+  <rect x="1002" y="290" width="148" height="58" rx="5" fill="#f4cccc" stroke="#cc0000" stroke-dasharray="6 4"/>
+  <text x="1076" y="306" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Practice mode ·</text>
+  <text x="1076" y="320" font-size="10.5" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Warm-intro matcher</text>
+  <text x="1076" y="336" font-size="9.5" text-anchor="middle" fill="#333">planned — not built</text>
+
+  <line x1="600" y1="360" x2="600" y2="378" stroke="#555" marker-end="url(#arr)"/>
+
+  <!-- infra band -->
+  <rect x="30" y="380" width="1140" height="84" rx="8" fill="#f6f6f6" stroke="#b7b7b7"/>
+  <text x="42" y="394" font-size="10.5" fill="#444">Core infrastructure — Docker Compose, default profile</text>
+  <rect x="42" y="402" width="212" height="52" rx="5" fill="#fff2cc" stroke="#bf9000"/>
+  <text x="148" y="424" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">PostgreSQL 16</text>
+  <text x="148" y="442" font-size="9.5" text-anchor="middle" fill="#333">one schema · tenant filter in code, no RLS</text>
+  <rect x="266" y="402" width="212" height="52" rx="5" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="372" y="424" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Kafka + Zookeeper</text>
+  <text x="372" y="442" font-size="9.5" text-anchor="middle" fill="#333">7 topics (ingestion → entity / rag)</text>
+  <rect x="490" y="402" width="212" height="52" rx="5" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="596" y="424" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Qdrant</text>
+  <text x="596" y="442" font-size="9.5" text-anchor="middle" fill="#333">vectors · tenant_id required filter</text>
+  <rect x="714" y="402" width="212" height="52" rx="5" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="820" y="424" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Neo4j</text>
+  <text x="820" y="442" font-size="9.5" text-anchor="middle" fill="#333">entity knowledge graph</text>
+  <rect x="938" y="402" width="212" height="52" rx="5" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="1044" y="424" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Redis</text>
+  <text x="1044" y="442" font-size="9.5" text-anchor="middle" fill="#333">cache</text>
+
+  <!-- LLM band -->
+  <rect x="30" y="482" width="330" height="62" rx="6" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="195" y="506" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">shared/llm/client.py — LLMRouter</text>
+  <text x="195" y="524" font-size="10" text-anchor="middle" fill="#333">routes by task type; used by all services</text>
+  <rect x="400" y="482" width="420" height="62" rx="6" fill="#dae8fc" stroke="#6c8ebf"/>
+  <text x="610" y="506" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Anthropic API (cloud, always required)</text>
+  <text x="610" y="524" font-size="10" text-anchor="middle" fill="#333">Sonnet · Opus · Haiku when LLM_LOCAL_PROVIDER=anthropic</text>
+  <rect x="860" y="482" width="310" height="62" rx="6" fill="#d9ead3" stroke="#6aa84f"/>
+  <text x="1015" y="506" font-size="12" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Ollama (core)</text>
+  <text x="1015" y="524" font-size="10" text-anchor="middle" fill="#333">embeddings (always) · llama3.2 cheap tier (optional)</text>
+  <line x1="360" y1="513" x2="398" y2="513" stroke="#555" marker-end="url(#arr)"/>
+  <line x1="820" y1="513" x2="858" y2="513" stroke="#555" stroke-dasharray="4 3" marker-end="url(#arr)"/>
+
+  <!-- optional profiles -->
+  <rect x="30" y="562" width="1140" height="46" rx="6" fill="#efefef" stroke="#7f7f7f" stroke-dasharray="6 4"/>
+  <text x="600" y="582" font-size="11" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Optional Compose profiles (off by default)</text>
+  <text x="600" y="598" font-size="10" text-anchor="middle" fill="#333">workflow — Temporal + UI (unused by code) · observability — OTel, Prometheus, Grafana, Loki · llm-tracing — Langfuse</text>
+
+  <!-- planned / proposed -->
+  <text x="30" y="632" font-size="10.5" fill="#444">Planned or proposed (not in code today)</text>
+  <rect x="30" y="640" width="370" height="58" rx="6" fill="#f4cccc" stroke="#cc0000" stroke-dasharray="6 4"/>
+  <text x="215" y="664" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#1a1a1a">Comparables + stage-benchmark dataset</text>
+  <text x="215" y="682" font-size="9.5" text-anchor="middle" fill="#333">planned — needed for benchmarking and comps</text>
+  <rect x="412" y="640" width="370" height="58" rx="6" fill="#f4cccc" stroke="#cc0000" stroke-dasharray="6 4"/>
+  <text x="597" y="664" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#1a1a1a">DealOutcome tracking in eval</text>
+  <text x="597" y="682" font-size="9.5" text-anchor="middle" fill="#333">proposed — enables outcome-calibrated scoring</text>
+  <rect x="794" y="640" width="376" height="58" rx="6" fill="#f4cccc" stroke="#cc0000" stroke-dasharray="6 4"/>
+  <text x="982" y="660" font-size="11.5" font-weight="bold" text-anchor="middle" fill="#1a1a1a">AWS target (Phase 2) — not started</text>
+  <text x="982" y="676" font-size="9.5" text-anchor="middle" fill="#333">Terraform · Lambda · Aurora + pgvector · Cognito</text>
+  <text x="982" y="690" font-size="9.5" text-anchor="middle" fill="#333">EventBridge · Neptune · Bedrock · Step Functions</text>
+
+  <!-- legend -->
+  <rect x="30" y="722" width="16" height="12" fill="#d9ead3" stroke="#6aa84f"/><text x="52" y="732" font-size="10.5" fill="#333">Implemented</text>
+  <rect x="150" y="722" width="16" height="12" fill="#fff2cc" stroke="#bf9000"/><text x="172" y="732" font-size="10.5" fill="#333">Partial (documented gap)</text>
+  <rect x="330" y="722" width="16" height="12" fill="#f4cccc" stroke="#cc0000" stroke-dasharray="3 2"/><text x="352" y="732" font-size="10.5" fill="#333">Planned / proposed</text>
+  <rect x="490" y="722" width="16" height="12" fill="#efefef" stroke="#7f7f7f" stroke-dasharray="3 2"/><text x="512" y="732" font-size="10.5" fill="#333">Optional</text>
+  <rect x="590" y="722" width="16" height="12" fill="#dae8fc" stroke="#6c8ebf"/><text x="612" y="732" font-size="10.5" fill="#333">External / user</text>
+  <text x="30" y="758" font-size="9.5" fill="#666">Sources: docs/GAP_ANALYSIS.md (2026-07-13 code audit), docs/deployment/ARCHITECTURE_CHANGES.md (2026-07-15). Status reflects code, not marketing claims.</text>
+</svg>

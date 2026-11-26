@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "vcos-local",
+      "credentials": [{"accessKey": "vcoslocal", "secretKey": "vcoslocal_dev_only"}],
+      "actions": ["Admin", "Read", "Write", "List", "Tagging"]
+    }
+  ]
+}

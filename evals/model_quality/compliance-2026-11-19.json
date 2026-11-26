@@ -1,0 +1,40 @@
+{
+  "task": "compliance",
+  "date": "2026-11-19",
+  "runs": 3,
+  "cases": 3,
+  "models": {
+    "ollama:llama3.2": {
+      "pass_rate": 0.3333333333333333,
+      "mean_recall": 0.7407407407407407,
+      "mean_precision": 0.7407407407407407,
+      "errors": 0,
+      "mean_seconds": 11.25,
+      "error_types": []
+    },
+    "anthropic:claude-haiku-5-5": {
+      "pass_rate": 0.7777777777777778,
+      "mean_recall": 0.9259259259259259,
+      "mean_precision": 0.9259259259259259,
+      "errors": 0,
+      "mean_seconds": 3.23,
+      "error_types": []
+    },
+    "anthropic:claude-sonnet-4-6": {
+      "pass_rate": 1.0,
+      "mean_recall": 1.0,
+      "mean_precision": 1.0,
+      "errors": 0,
+      "mean_seconds": 2.24,
+      "error_types": []
+    },
+    "anthropic:claude-sonnet-5-5": {
+      "pass_rate": 1.0,
+      "mean_recall": 1.0,
+      "mean_precision": 1.0,
+      "errors": 0,
+      "mean_seconds": 2.04,
+      "error_types": []
+    }
+  }
+}

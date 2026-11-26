@@ -1,0 +1,24 @@
+{
+  "task": "ner",
+  "date": "2026-11-19",
+  "runs": 3,
+  "cases": 4,
+  "models": {
+    "anthropic:claude-haiku-5-5": {
+      "pass_rate": 1.0,
+      "mean_recall": 1.0,
+      "mean_precision": 0.6880952380952381,
+      "errors": 0,
+      "mean_seconds": 1.8,
+      "error_types": []
+    },
+    "ollama:llama3.2": {
+      "pass_rate": 0.8333333333333334,
+      "mean_recall": 0.875,
+      "mean_precision": 0.8357142857142857,
+      "errors": 0,
+      "mean_seconds": 42.1,
+      "error_types": []
+    }
+  }
+}

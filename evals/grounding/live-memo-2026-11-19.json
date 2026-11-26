@@ -1,0 +1,18 @@
+{
+  "kind": "live-memo",
+  "date": "2026-11-19",
+  "golden": "grounding-v1.json",
+  "judge": "anthropic:claude-opus-5-5",
+  "production_verifier_task": "TaskType.FACT_VERIFICATION",
+  "sections": 6,
+  "claim_units": 79,
+  "cited": 32,
+  "labelled_unsupported": 16,
+  "plain": 31,
+  "false_supported": 0,
+  "unlabelled_facts": 0,
+  "over_labelled": 5,
+  "judged_facts": 47,
+  "judged_supported_facts": 36,
+  "fact_citation_rate": 0.889
+}

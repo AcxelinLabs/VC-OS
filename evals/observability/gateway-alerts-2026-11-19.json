@@ -1,0 +1,32 @@
+{
+  "date": "2026-11-19",
+  "prometheus": "prom/prometheus:v2.52.0",
+  "paid_api_calls": 0,
+  "rules": "infrastructure/docker/prometheus/rules/vcos-ai.rules.yml",
+  "expected": [
+    "VcosGatewayQualityFloorUnmet",
+    "VcosUsageRecordsDropped"
+  ],
+  "firing": [
+    {
+      "alert": "VcosUsageRecordsDropped",
+      "severity": "critical",
+      "task_type": null,
+      "reason": "publish_failed",
+      "activeAt": "2026-11-20T04:41:14.510618092Z"
+    },
+    {
+      "alert": "VcosGatewayQualityFloorUnmet",
+      "severity": "warning",
+      "task_type": "extraction_precise",
+      "reason": "QUALITY_FLOOR_UNMET_SELF_HOSTED",
+      "activeAt": "2026-11-20T04:40:36.510618092Z"
+    }
+  ],
+  "missing": [],
+  "grafana": {
+    "gateway_panels": 5,
+    "decisions_series": 2
+  },
+  "passed": true
+}

@@ -1,0 +1,1 @@
+"""Entity service test suite."""

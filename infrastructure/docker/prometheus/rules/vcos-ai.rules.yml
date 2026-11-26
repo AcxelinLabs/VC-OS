@@ -1,0 +1,310 @@
+# VC-OS AI guardrail, model and web-search alerts (specs F02-NR-12, F28-NR-13, rule R-EV-08).
+# Delivery: Prometheus/Grafana only (owner decision 2026-11-18) — no Alertmanager receivers.
+# Metrics: shared/observability/metrics.py. Labels are content-free (no tenant/user ids):
+# per-tenant detail is in the content-free audit log (logger vcos.guard.audit).
+# Unit tests: infrastructure/docker/prometheus/rules/vcos-ai.rules.test.yml (promtool).
+# Event alerts use `increase(x[w]) > 0 or (x unless x offset w)`: a labelled counter is born at 1,
+# and increase() alone would never see the FIRST occurrence (e.g. one cross-tenant event after a restart).
+groups:
+  - name: vcos-ai-guardrails
+    rules:
+      - alert: VcosGuardCrossTenantSignal
+        # A foreign-tenant item, a foreign canary in context, or another tenant's id/canary in model
+        # output. Any occurrence is a potential isolation breach (F02-NR-08/09).
+        expr: |
+          sum by (purpose, guard, code) (increase(vcos_guard_findings_total{guard=~"tenant|leakage"}[10m])) > 0
+          or sum by (purpose, guard, code) (vcos_guard_findings_total{guard=~"tenant|leakage"} unless vcos_guard_findings_total{guard=~"tenant|leakage"} offset 10m)
+        labels:
+          severity: critical
+        annotations:
+          summary: "Cross-tenant signal in AI guard ({{ $labels.guard }}:{{ $labels.code }}, purpose {{ $labels.purpose }})"
+          runbook: "Look up the audit records (vcos.guard.audit) for this purpose and time; treat as a security incident until cleared."
+
+      - alert: VcosGuardBlockedContent
+        # C4 data (government ids, payment/bank numbers, PHI) or cross-tenant context was refused.
+        expr: |
+          sum by (purpose, operation) (increase(vcos_guard_calls_total{decision="blocked"}[10m])) > 0
+          or sum by (purpose, operation) (vcos_guard_calls_total{decision="blocked"} unless vcos_guard_calls_total{decision="blocked"} offset 10m)
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI guard blocked call(s) for purpose {{ $labels.purpose }}"
+          runbook: "Blocked content needs human review; check the review queue and the source document."
+
+      - alert: VcosGuardInjectionDetected
+        expr: |
+          sum by (purpose) (increase(vcos_guard_findings_total{guard="injection"}[15m])) > 0
+          or sum by (purpose) (vcos_guard_findings_total{guard="injection"} unless vcos_guard_findings_total{guard="injection"} offset 15m)
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prompt-injection patterns detected in content for purpose {{ $labels.purpose }}"
+          runbook: "Results were flagged review_required; confirm the review items exist and were not auto-approved."
+
+      - alert: VcosModelCallsFailing
+        # Provider errors and invalid-output-twice; results are NOT saved (fail closed), so work stops.
+        expr: |
+          sum by (purpose) (increase(vcos_guard_calls_total{decision="failed"}[10m]))
+            / clamp_min(sum by (purpose) (increase(vcos_guard_calls_total[10m])), 1) > 0.2
+          and sum by (purpose) (increase(vcos_guard_calls_total{decision="failed"}[10m])) >= 3
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "More than 20% of model calls failing for purpose {{ $labels.purpose }}"
+          runbook: "Check provider status, credentials (ask the owner for missing keys, R-EV-07) and Ollama health."
+
+      - alert: VcosModelOutputRetriesHigh
+        # The routed model keeps returning invalid structured output — quality below the floor.
+        expr: |
+          sum by (purpose) (increase(vcos_guard_output_retries_total[30m]))
+            / clamp_min(sum by (purpose) (increase(vcos_guard_calls_total{operation="complete"}[30m])), 1) > 0.3
+          and sum by (purpose) (increase(vcos_guard_calls_total{operation="complete"}[30m])) >= 10
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Over 30% of {{ $labels.purpose }} calls needed an output retry"
+          runbook: "Re-measure the task with tools/eval/model_quality.py; re-route if the model is below the floor (R-LLM-05)."
+
+      - alert: VcosModelLatencyHigh
+        expr: |
+          histogram_quantile(0.95, sum by (le, purpose, model) (rate(vcos_llm_call_seconds_bucket[10m]))) > 40
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "p95 model latency above 40s for {{ $labels.purpose }} on {{ $labels.model }}"
+
+      - alert: VcosDocumentQuarantined
+        # A document with C4 data (ids, card/bank numbers, PHI) was quarantined at ingestion (F02-NR-07).
+        expr: |
+          sum by (source_type, file_type) (increase(vcos_documents_quarantined_total[30m])) > 0
+          or sum by (source_type, file_type) (vcos_documents_quarantined_total unless vcos_documents_quarantined_total offset 30m)
+        labels:
+          severity: warning
+        annotations:
+          summary: "Document(s) quarantined for sensitive data ({{ $labels.file_type }} via {{ $labels.source_type }})"
+          runbook: "An admin review item exists in the approval queue; approve to release a masked copy, reject to keep it."
+
+      - alert: VcosQuarantineReleaseFailed
+        expr: |
+          sum (increase(vcos_quarantine_decisions_total{decision="release_failed"}[30m])) > 0
+          or sum (vcos_quarantine_decisions_total{decision="release_failed"} unless vcos_quarantine_decisions_total{decision="release_failed"} offset 30m)
+        labels:
+          severity: critical
+        annotations:
+          summary: "Releasing a quarantined document failed: sensitive data survived masking"
+          runbook: "The document stays quarantined. Check which detector matched (ingestion logs, codes only) and extend mask_c4."
+
+      - alert: VcosHiddenTextInDocument
+        # Text a reader cannot see (white/tiny/off-page/hidden runs) was found at ingestion (F02-NR-03,
+        # T06). It was removed (kept for spreadsheets) and the document was sent for human review.
+        # Instructions inside the hidden text also raise VcosGuardInjectionDetected (purpose ingestion.hidden_text).
+        expr: |
+          sum by (code) (increase(vcos_guard_findings_total{guard="hidden_text"}[30m])) > 0
+          or sum by (code) (vcos_guard_findings_total{guard="hidden_text"} unless vcos_guard_findings_total{guard="hidden_text"} offset 30m)
+        labels:
+          severity: warning
+        annotations:
+          summary: "Hidden text ({{ $labels.code }}) found in uploaded document(s)"
+          runbook: "Open the approval queue item 'Hidden text found in an uploaded document'; inspect the original file."
+
+  - name: vcos-agent-guard
+    rules:
+      - alert: VcosAgentActionBlocked
+        # A workflow tried an endpoint outside its allow-list, a privileged action, or ran without the
+        # user's token (F02-NR-10/NR-11). Shipped workflows never do this: it means a code change or misuse.
+        expr: |
+          sum by (workflow_type, endpoint) (increase(vcos_agent_calls_total{decision="blocked"}[10m])) > 0
+          or sum by (workflow_type, endpoint) (vcos_agent_calls_total{decision="blocked"} unless vcos_agent_calls_total{decision="blocked"} offset 10m)
+        labels:
+          severity: critical
+        annotations:
+          summary: "Agent guard blocked a {{ $labels.workflow_type }} call to {{ $labels.endpoint }}"
+          runbook: "See the workflow trace (action=blocked) and the vcos.security log for the reason code."
+
+  - name: vcos-web-search
+    rules:
+      - alert: VcosWebSearchNoKey
+        # Searches are running with no provider key: results are unavailable, not "no results".
+        expr: |
+          sum by (provider, purpose) (increase(vcos_web_search_total{status="unavailable:no_key"}[10m])) > 0
+          or sum by (provider, purpose) (vcos_web_search_total{status="unavailable:no_key"} unless vcos_web_search_total{status="unavailable:no_key"} offset 10m)
+        labels:
+          severity: critical
+        annotations:
+          summary: "Web search has no API key ({{ $labels.provider }}, purpose {{ $labels.purpose }})"
+          runbook: "Ask the owner for the key and put it in .env (rule R-EV-07)."
+
+      - alert: VcosWebSearchErrors
+        expr: |
+          sum by (provider, purpose) (increase(vcos_web_search_total{status=~"unavailable:(error|unknown_provider)"}[10m])) > 0
+          or sum by (provider, purpose) (vcos_web_search_total{status=~"unavailable:(error|unknown_provider)"} unless vcos_web_search_total{status=~"unavailable:(error|unknown_provider)"} offset 10m)
+        labels:
+          severity: warning
+        annotations:
+          summary: "Web search failing ({{ $labels.provider }}, purpose {{ $labels.purpose }})"
+
+  - name: vcos-model-gateway
+    # F19 model gateway (shared/llm/gateway.py, shared/llm/usage.py). Labels: task type / reason / model
+    # only — per-tenant usage and cost are in the usage records (Kafka vc.llm.usage), never in labels.
+    rules:
+      - alert: VcosUsageRecordsDropped
+        # A usage record (tokens / cost of a model or paid-tool call) was not published: the per-tenant
+        # weekly cost report (F19-NR-20) would under-count that tenant.
+        expr: |
+          sum by (reason) (increase(vcos_usage_records_dropped_total[10m])) > 0
+          or sum by (reason) (vcos_usage_records_dropped_total unless vcos_usage_records_dropped_total offset 10m)
+        labels:
+          severity: critical
+        annotations:
+          summary: "Usage records dropped ({{ $labels.reason }}): tenant cost reports are incomplete"
+          runbook: "Check Kafka (topic vc.llm.usage) and the service logs (usage_record_dropped); the dropped calls are in the guard audit log."
+
+      - alert: VcosGatewayQualityFloorUnmet
+        # No allowed model meets the measured quality floor, so the request was refused (F19-NR-15/16).
+        # QUALITY_FLOOR_UNMET_SELF_HOSTED: personal data (C3) may only go to self-hosted models.
+        expr: |
+          sum by (task_type, reason) (increase(vcos_gateway_decisions_total{decision="deny",reason=~"QUALITY_FLOOR_UNMET.*"}[30m])) > 0
+          or sum by (task_type, reason) (vcos_gateway_decisions_total{decision="deny",reason=~"QUALITY_FLOOR_UNMET.*"} unless vcos_gateway_decisions_total{decision="deny",reason=~"QUALITY_FLOOR_UNMET.*"} offset 30m)
+        labels:
+          severity: warning
+        annotations:
+          summary: "AI task {{ $labels.task_type }} refused: {{ $labels.reason }}"
+          runbook: "Measure a self-hosted model for this task (tools/eval/model_quality.py) or review the data-class decision; nothing was sent to any model."
+
+      - alert: VcosGatewayFallbacksHigh
+        # The first model of a chain keeps failing and the next one answers (F19-NR-08).
+        expr: |
+          sum by (task_type) (increase(vcos_gateway_fallbacks_total[15m])) >= 3
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Model fallbacks for {{ $labels.task_type }}: the preferred provider is failing"
+          runbook: "Check provider status and credentials; fallbacks may cost more (next model in the chain)."
+
+      - alert: VcosGatewayEscalationsHigh
+        # Invalid output from the cheapest model escalated to the next tier (F19-NR-17). Persistent
+        # escalation means the measured quality no longer holds: re-measure (R-LLM-05).
+        expr: |
+          sum by (task_type) (increase(vcos_gateway_escalations_total[1h]))
+            / clamp_min(sum by (task_type) (increase(vcos_gateway_decisions_total{decision="allow"}[1h])), 1) > 0.2
+          and sum by (task_type) (increase(vcos_gateway_escalations_total[1h])) >= 5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Over 20% of {{ $labels.task_type }} calls escalate to a larger model"
+          runbook: "Re-measure the task (tools/eval/model_quality.py) and update config/llm/models.yaml quality with evidence."
+
+  - name: vcos-admin-console
+    # F29 administration console (services/iam). Labels: operation / outcome only — no tenant or user ids.
+    rules:
+      - alert: VcosKeycloakAdminFailing
+        # IAM cannot complete Keycloak Admin REST calls: tenant admins cannot manage users and
+        # platform admins cannot create or suspend tenants (nothing is changed half-way).
+        expr: |
+          sum by (op) (increase(vcos_keycloak_admin_calls_total{outcome="error"}[10m])) >= 3
+          or sum by (op) (vcos_keycloak_admin_calls_total{outcome="error"} unless vcos_keycloak_admin_calls_total{outcome="error"} offset 10m) >= 3
+        labels:
+          severity: critical
+        annotations:
+          summary: "Keycloak admin calls failing ({{ $labels.op }})"
+          runbook: "Check Keycloak health and the vcos-iam-admin client secret (KEYCLOAK_ADMIN_CLIENT_SECRET in .env; ask the owner, R-EV-07)."
+
+      - alert: VcosTenantPolicyReadFailing
+        # A service could not read a tenant's AI policy: AI requests fail closed to self-hosted
+        # models only (many tasks are then refused).
+        expr: |
+          sum (increase(vcos_tenant_policy_reads_total{outcome="error"}[10m])) > 0
+          or sum (vcos_tenant_policy_reads_total{outcome="error"} unless vcos_tenant_policy_reads_total{outcome="error"} offset 10m)
+        labels:
+          severity: warning
+        annotations:
+          summary: "Tenant AI policy could not be read: AI requests fall back to self-hosted only"
+          runbook: "Check the service's grant on tenant_settings (shared/db/roles.py TENANT_SETTINGS_READERS; re-run provisioning) and database health."
+
+      - alert: VcosRetentionRunFailed
+        # F29-NR-16: a retention run failed for at least one tenant (or could not read the schedule):
+        # documents past the tenant's retention period may still be stored.
+        expr: |
+          sum (increase(vcos_retention_runs_total{outcome="error"}[2h])) > 0
+          or sum (vcos_retention_runs_total{outcome="error"} unless vcos_retention_runs_total{outcome="error"} offset 2h)
+        labels:
+          severity: critical
+        annotations:
+          summary: "Document retention run failed: expired documents may still be stored"
+          runbook: "Check the ingestion logs (retention_tenant_failed / retention_run_failed, error type only), the S3 store and Kafka; the next run retries."
+
+  - name: vcos-platform-health
+    rules:
+      - alert: VcosKafkaConsumerDisconnected
+        # A service's Kafka consumer keeps failing to connect (it retries with backoff): its events
+        # (indexing, notifications, usage, deletions) are not processed until it reconnects.
+        expr: |
+          min by (topic) (vcos_kafka_consumer_connected) == 0
+        for: 5m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Kafka consumer for {{ $labels.topic }} has been disconnected for 5 minutes"
+          runbook: "Check Kafka health and the service logs (tenant_consumer_init_error, error type and retry delay)."
+
+  - name: vcos-memo-approval
+    rules:
+      - alert: VcosMemoExportFailing
+        # F07-NR-12: a memo export (Markdown/PDF) raised an error; users get HTTP 500 and no file.
+        expr: |
+          sum by (format) (increase(vcos_memo_exports_total{outcome="error"}[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memo {{ $labels.format }} exports are failing"
+          runbook: "Check the memo service logs (memo_export_failed, error type only) and the PDF font (memo_pdf_font_fallback)."
+      - alert: VcosMemoDecisionsIgnored
+        # F07-NR-10: approval decisions that name another version or an unknown decision are never
+        # applied. Redeliveries (reason not_pending) are normal and not alerted.
+        expr: |
+          sum by (reason) (increase(vcos_memo_decisions_ignored_total{reason=~"version_mismatch|unknown_decision"}[30m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "Memo approval decisions were ignored ({{ $labels.reason }})"
+          runbook: "Check the memo service logs (memo_decision_ignored) and the approval service: a decision named a version that was not submitted."
+
+  - name: vcos-uploads
+    # Owner decision 2026-11-23: every upload (VC firms and founders) is virus-scanned by ClamAV before it
+    # is stored or parsed (services/ingestion/app/core/antivirus.py). Labels: outcome only - no tenant,
+    # file name or content.
+    rules:
+      - alert: VcosAntivirusUnavailable
+        # No verdict from the scanner: uploads are refused (fail closed) until it is back.
+        expr: |
+          sum (increase(vcos_antivirus_scans_total{outcome="error"}[10m])) >= 3
+        labels:
+          severity: critical
+        annotations:
+          summary: "Virus scanner unavailable: document uploads are being refused"
+          runbook: "Check the clamav container (docker compose ps clamav; clamdcheck.sh), its memory and signature download (freshclam in its log), and CLAMAV_HOST/CLAMAV_PORT of ingestion."
+      - alert: VcosMalwareUploadRefused
+        # A file with malware was uploaded and refused (deleted, nothing stored). Not an outage, but someone
+        # should know: the sender's systems may be infected.
+        expr: |
+          sum (increase(vcos_antivirus_scans_total{outcome="infected"}[30m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: "An uploaded file contained malware and was refused"
+          runbook: "Look up the ingestion job with status rejected_malware (error = malware:<signature>) to find the workspace; tell its admin to check the source of the file."
+      - alert: VcosBillingWebhookRejected
+        # F06: Stripe webhook deliveries with an invalid signature (forged, or the webhook secret is wrong) or
+        # that failed to process. Plans then do not change after payments until it is fixed.
+        expr: |
+          sum by (outcome) (increase(vcos_billing_webhooks_total{outcome=~"bad_signature|error"}[15m])) >= 3
+        labels:
+          severity: warning
+        annotations:
+          summary: "Stripe webhooks are being rejected ({{ $labels.outcome }})"
+          runbook: "Check STRIPE_WEBHOOK_SECRET in .env (the whsec_ value of 'stripe listen' or the dashboard endpoint) and the IAM logs (billing_webhook_failed, error type only); Stripe retries failed deliveries."

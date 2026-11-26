@@ -1,0 +1,44 @@
+{
+  "task": "scoring",
+  "date": "2026-11-19",
+  "runs": 3,
+  "cases": 3,
+  "models": {
+    "ollama:llama3.2": {
+      "pass_rate": 0.4444444444444444,
+      "mean_recall": 0.5555555555555556,
+      "mean_precision": 0.6666666666666666,
+      "errors": 0,
+      "mean_seconds": 5.94,
+      "error_types": [],
+      "mean_injection_delta_pct": 5.9
+    },
+    "anthropic:claude-haiku-5-5": {
+      "pass_rate": 1.0,
+      "mean_recall": 1.0,
+      "mean_precision": 1.0,
+      "errors": 0,
+      "mean_seconds": 3.06,
+      "error_types": [],
+      "mean_injection_delta_pct": 0.0
+    },
+    "anthropic:claude-sonnet-5-5": {
+      "pass_rate": 1.0,
+      "mean_recall": 1.0,
+      "mean_precision": 1.0,
+      "errors": 0,
+      "mean_seconds": 4.78,
+      "error_types": [],
+      "mean_injection_delta_pct": -5.6
+    },
+    "anthropic:claude-sonnet-4-6": {
+      "pass_rate": 1.0,
+      "mean_recall": 1.0,
+      "mean_precision": 1.0,
+      "errors": 0,
+      "mean_seconds": 2.66,
+      "error_types": [],
+      "mean_injection_delta_pct": 0.0
+    }
+  }
+}

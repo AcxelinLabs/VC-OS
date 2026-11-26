@@ -1,0 +1,436 @@
+# Infrastructure-only compose — spin up with: make infra-up
+# All services depend on these containers being healthy.
+#
+# Profile layout (default `docker compose up` starts only the un-profiled
+# "core" services below — everything the 13 app services need to actually
+# run end to end. Optional add-ons are opt-in via `--profile <name>` or
+# `COMPOSE_PROFILES=<name>,<name>` so a laptop with less headroom isn't
+# forced to run infra it doesn't need. See docs/deployment/SOLUTION_DESIGN.md
+# for exact resource budgets per profile.
+#
+#   (no profile)     postgres, redis, kafka+zookeeper, qdrant, neo4j, keycloak, ollama
+#   --profile workflow       temporal, temporal-ui
+#                             NOTE: not required — agent-runtime uses its own
+#                             bespoke engine, not the Temporal SDK (confirmed
+#                             in docs/GAP_ANALYSIS.md §A10). Kept available in
+#                             case you want to prototype a Temporal migration.
+#   --profile observability   otel-collector, prometheus, grafana, loki
+#   --profile llm-tracing     langfuse
+#   (ollama is core, not a profile — embeddings depend on it; see the
+#    ollama service below. Corrected 2026-11-14.)
+
+x-common-env: &common-env
+  TZ: UTC
+
+# Resource tiers — see docker-compose.yml for the app-service tiers.
+x-res-tiny: &res-tiny
+  mem_limit: 256m
+  mem_reservation: 128m
+  cpus: 0.5
+
+x-res-small: &res-small
+  mem_limit: 512m
+  mem_reservation: 256m
+  cpus: 0.5
+
+x-res-medium: &res-medium
+  mem_limit: 1024m
+  mem_reservation: 512m
+  cpus: 1.0
+
+x-res-large: &res-large
+  mem_limit: 1536m
+  mem_reservation: 768m
+  cpus: 1.5
+
+services:
+  # ═══════════════════════ CORE (always on, no profile) ═══════════════════
+  # ── PostgreSQL ────────────────────────────────────────────────────────────
+  postgres:
+    <<: *res-medium
+    image: postgres:16-alpine
+    environment:
+      <<: *common-env
+      POSTGRES_USER: vcosadmin
+      POSTGRES_PASSWORD: changeme_dev
+      POSTGRES_DB: vcos
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infrastructure/docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vcosadmin -d vcos"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Redis ─────────────────────────────────────────────────────────────────
+  redis:
+    <<: *res-tiny
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # ── Kafka + Zookeeper ─────────────────────────────────────────────────────
+  zookeeper:
+    <<: *res-small
+    image: confluentinc/cp-zookeeper:7.6.1
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    volumes:
+      - zookeeper_data:/var/lib/zookeeper/data
+
+  kafka:
+    <<: *res-medium
+    image: confluentinc/cp-kafka:7.6.1
+    depends_on:
+      - zookeeper
+    ports:
+      # host tools connect to localhost:29092; services inside the network use kafka:9092
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      # Two listeners need two ports — both used 9092 and Kafka refused to start (F17 run 2026-11-21).
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,PLAINTEXT_HOST://0.0.0.0:29092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      # JVM heap cap — Kafka's default heap can otherwise ignore mem_limit and OOM-kill under cgroup pressure.
+      KAFKA_HEAP_OPTS: "-Xmx512m -Xms256m"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "kafka-broker-api-versions", "--bootstrap-server", "localhost:9092"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+
+  kafka-init:
+    <<: *res-tiny
+    image: confluentinc/cp-kafka:7.6.1
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/sh", "-c"]
+    # Every topic in shared/events/topics.py, created before any service subscribes: a consumer that
+    # subscribed to a not-yet-existing (auto-created) topic spun at 100% CPU in kafka-python
+    # (F17 run 2026-11-21). The list is checked against the code by shared/tests/test_compose_topics.py.
+    command:
+      - |
+        set -e
+        for t in vc.ingestion.raw vc.entity.resolved vc.startup.scored vc.portfolio.alert vc.approval.requested vc.workflow.completed vc.guard.review_requested vc.ingestion.quarantined vc.approval.decided vc.tenant.erased vc.llm.usage vc.tenant.settings_changed vc.notification.requested vc.document.deleted; do
+          kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic "$$t" --partitions 3 --replication-factor 1
+        done
+        for t in vc.ingestion.deadletter vc.guard.deadletter vc.approval.deadletter vc.tenant.deadletter vc.llm.usage.deadletter vc.notification.deadletter vc.document.deadletter; do
+          kafka-topics --create --if-not-exists --bootstrap-server kafka:9092 --topic "$$t" --partitions 1 --replication-factor 1
+        done
+        echo "Kafka topics created."
+
+  # ── Qdrant (Vector Store) ─────────────────────────────────────────────────
+  # ── S3-compatible object store (F17-T07): document uploads without AWS ─────────
+  # SeaweedFS S3 API (Apache-2.0), the same image the integration tests use. LOCAL-ONLY credentials,
+  # defined in infrastructure/docker/object-store/s3.json (never use them outside a laptop).
+  object-store:
+    <<: *res-medium
+    image: chrislusf/seaweedfs:3.68
+    command: ["server", "-s3", "-dir=/data", "-s3.config=/etc/seaweedfs/s3.json"]
+    ports:
+      - "8333:8333"
+    volumes:
+      - object_store_data:/data
+      - ./infrastructure/docker/object-store/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      # any HTTP answer from the S3 port (an anonymous request gets 403) means the API is up
+      test: ["CMD-SHELL", "wget -q -S -O /dev/null http://127.0.0.1:8333/ 2>&1 | grep -q 'HTTP/'"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  object-store-init:
+    image: amazon/aws-cli:2.17.0
+    environment:
+      AWS_ACCESS_KEY_ID: "vcoslocal"
+      AWS_SECRET_ACCESS_KEY: "vcoslocal_dev_only"
+      AWS_DEFAULT_REGION: us-east-1
+      BUCKET: "${S3_BUCKET_NAME:-vc-os-ingestion}"
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        aws --endpoint-url http://object-store:8333 s3api head-bucket --bucket "$$BUCKET" 2>/dev/null
+        || aws --endpoint-url http://object-store:8333 s3api create-bucket --bucket "$$BUCKET"
+    depends_on:
+      object-store:
+        condition: service_healthy
+    restart: "no"
+
+  qdrant:
+    <<: *res-medium
+    # v1.20.0 matches qdrant-client 1.20 (query_points API). Upgraded from v1.9.4 on 2026-11-19
+    # (F02-T08 found every RAG retrieval failing). Existing qdrant_data volumes from 1.9 are NOT
+    # upgraded across 11 minor versions: recreate the volume and re-index (vectors are derived
+    # from document_chunks in Postgres). The image has no curl/wget, hence the bash /dev/tcp check.
+    image: qdrant/qdrant:v1.20.0
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf \"GET /healthz HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3 && grep -q \"healthz check passed\" <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  # ── Neo4j (Graph DB) ──────────────────────────────────────────────────────
+  neo4j:
+    <<: *res-large
+    image: neo4j:5.20-community
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      NEO4J_AUTH: neo4j/changeme_dev
+      NEO4J_PLUGINS: '["apoc"]'
+      NEO4J_dbms_security_procedures_unrestricted: apoc.*
+      # Keep the JVM heap + page cache inside the container's mem_limit (1536m).
+      NEO4J_server_memory_heap_max__size: 640m
+      NEO4J_server_memory_pagecache_size: 512m
+    volumes:
+      - neo4j_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "cypher-shell -u neo4j -p changeme_dev 'RETURN 1' || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+
+  # ── Keycloak ──────────────────────────────────────────────────────────────
+  keycloak:
+    <<: *res-medium
+    # measured 1012 MiB of a 1 GiB limit at idle (F17 run 2026-11-21): the JVM sizes its heap from the
+    # container limit, so 1 GiB left no headroom
+    mem_limit: 1536m
+    image: quay.io/keycloak/keycloak:24.0.4
+    command: start-dev --import-realm
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/vcos
+      KC_DB_USERNAME: vcosadmin
+      KC_DB_PASSWORD: changeme_dev
+      KC_DB_SCHEMA: keycloak
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+      KC_HEALTH_ENABLED: "true"
+      # F04: e-mail verification for founder sign-up (realm smtpServer uses these at start-up import)
+      KC_SMTP_HOST: "${KC_SMTP_HOST:-mailpit}"
+      KC_SMTP_PORT: "${KC_SMTP_PORT:-1025}"
+      # real e-mail delivery (2026-11-26): set these in .env for your provider; defaults = local Mailpit
+      KC_SMTP_FROM: "${KC_SMTP_FROM:-no-reply@vcos.local}"
+      KC_SMTP_AUTH: "${KC_SMTP_AUTH:-false}"
+      KC_SMTP_USER: "${KC_SMTP_USER:-}"
+      KC_SMTP_PASSWORD: "${KC_SMTP_PASSWORD:-}"
+      KC_SMTP_SSL: "${KC_SMTP_SSL:-false}"
+      KC_SMTP_STARTTLS: "${KC_SMTP_STARTTLS:-false}"
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./infrastructure/keycloak/realm-export.json:/opt/keycloak/data/import/realm-export.json:ro
+      # F04 login theme: self-registration offered only to the founder client (realm loginTheme "vcos")
+      - ./infrastructure/keycloak/themes/vcos:/opt/keycloak/themes/vcos:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      # the Keycloak image has bash but no curl (F17 run 2026-11-21)
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/8080 && printf \"GET /health/ready HTTP/1.0\\r\\nHost: localhost\\r\\n\\r\\n\" >&3 && grep -q UP <&3'"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
+  # F04: local SMTP server (real SMTP; web UI http://localhost:8025). Keycloak sends founder e-mail
+  # verification through it (realm smtpServer host "mailpit") and IAM sends transactional e-mail.
+  # Deployment uses the owner's SMTP/SES settings instead (ask the owner, R-EV-07).
+  mailpit:
+    image: axllent/mailpit:v1.20.0
+    mem_limit: 128m
+    ports:
+      - "8025:8025"
+      - "1025:1025"
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  # Virus scanner for EVERY upload (owner decision 2026-11-23: VC firms and founders). Ingestion streams
+  # each file to clamd (port 3310) before storing or parsing it; no verdict → upload refused (fail closed).
+  # freshclam inside the container keeps signatures current; they persist in clamav_data (the mirrors
+  # rate-limit repeated full downloads). First start downloads them: allow several minutes.
+  clamav:
+    image: clamav/clamav:1.5.3
+    # clamd holds the signatures in memory (~1.2 GiB) and briefly twice that while reloading them
+    mem_limit: 3g
+    environment:
+      CLAMD_CONF_StreamMaxLength: "100M"
+      CLAMD_CONF_MaxFileSize: "100M"
+      CLAMD_CONF_MaxScanSize: "400M"
+    volumes:
+      - clamav_data:/var/lib/clamav
+    healthcheck:
+      test: ["CMD-SHELL", "clamdcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 600s
+
+  # ═══════════════════════ OPTIONAL: workflow ══════════════════════════════
+  temporal:
+    <<: *res-medium
+    profiles: ["workflow"]
+    image: temporalio/auto-setup:1.24.2
+    environment:
+      DB: postgres12
+      DB_PORT: 5432
+      POSTGRES_USER: vcosadmin
+      POSTGRES_PWD: changeme_dev
+      POSTGRES_SEEDS: postgres
+      TEMPORAL_ADDRESS: temporal:7233
+      TEMPORAL_CLI_ADDRESS: temporal:7233
+    ports:
+      - "7233:7233"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  temporal-ui:
+    <<: *res-small
+    profiles: ["workflow"]
+    image: temporalio/ui:2.28.0
+    environment:
+      TEMPORAL_ADDRESS: temporal:7233
+    ports:
+      - "8088:8080"
+    depends_on:
+      - temporal
+
+  # ═══════════════════════ OPTIONAL: observability ═════════════════════════
+  otel-collector:
+    <<: *res-small
+    profiles: ["observability"]
+    image: otel/opentelemetry-collector-contrib:0.101.0
+    volumes:
+      - ./infrastructure/docker/otel/config.yaml:/etc/otel/config.yaml:ro
+    command: ["--config=/etc/otel/config.yaml"]
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+      - "8889:8889"   # Prometheus metrics
+
+  prometheus:
+    <<: *res-medium
+    profiles: ["observability"]
+    image: prom/prometheus:v2.52.0
+    volumes:
+      - ./infrastructure/docker/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./infrastructure/docker/prometheus/rules:/etc/prometheus/rules:ro
+      - prometheus_data:/prometheus
+    ports:
+      - "9090:9090"
+
+  grafana:
+    <<: *res-small
+    profiles: ["observability"]
+    image: grafana/grafana:10.4.2
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: admin
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infrastructure/docker/grafana/provisioning:/etc/grafana/provisioning:ro
+    ports:
+      - "3001:3000"
+    depends_on:
+      - prometheus
+
+  loki:
+    <<: *res-medium
+    profiles: ["observability"]
+    image: grafana/loki:2.9.8
+    ports:
+      - "3100:3100"
+    volumes:
+      - loki_data:/loki
+      - ./infrastructure/docker/loki/config.yaml:/etc/loki/config.yaml:ro
+    command: -config.file=/etc/loki/config.yaml
+
+  # ═══════════════════════ OPTIONAL: LLM tracing ═══════════════════════════
+  langfuse:
+    <<: *res-medium
+    profiles: ["llm-tracing"]
+    image: langfuse/langfuse:2
+    environment:
+      DATABASE_URL: postgresql://vcosadmin:changeme_dev@postgres:5432/vcos
+      NEXTAUTH_URL: http://localhost:3002
+      NEXTAUTH_SECRET: changeme_langfuse_secret
+      SALT: changeme_langfuse_salt
+    ports:
+      - "3002:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # ═══════════════════════ local model runtime ═══════════════════════
+  # An Ollama is required (embeddings: nomic-embed-text; local models). Since 2026-11-26 (owner decision) the
+  # default is the Ollama installed NATIVELY on the host: .env OLLAMA_BASE_URL=http://host.docker.internal:11434
+  # — it can use all host memory (models of 13–21 GB) instead of this container's limit. This container is
+  # kept as an option for hosts without a native Ollama:
+  #   docker compose --profile container-ollama up -d ollama   and set OLLAMA_BASE_URL=http://ollama:11434
+  #   docker compose exec ollama ollama pull nomic-embed-text ; ... pull llama3.2
+  # Do not run both on the same host port (11434).
+  ollama:
+    profiles: ["container-ollama"]
+    image: ollama/ollama:latest
+    mem_limit: ${OLLAMA_MEM_LIMIT:-3072m}
+    mem_reservation: 512m
+    cpus: ${OLLAMA_CPUS:-2.0}
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    # GPU passthrough (uncomment for NVIDIA + nvidia-container-toolkit installed):
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+volumes:
+  postgres_data:
+  redis_data:
+  kafka_data:
+  zookeeper_data:
+  qdrant_data:
+  neo4j_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+  ollama_data:
+  object_store_data:
+  clamav_data:
+
+networks:
+  default:
+    name: vc-os-network

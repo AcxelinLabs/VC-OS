@@ -1,0 +1,16 @@
+{
+  "kind": "production-golden",
+  "date": "2026-11-19",
+  "golden": "grounding-v1.json",
+  "runs": 3,
+  "verifiers": [
+    "anthropic:claude-sonnet-5-5",
+    "anthropic:claude-haiku-5-5"
+  ],
+  "nr05_violations_worst_run": 0,
+  "mean_supported_recall": 0.965,
+  "missed_ids": [
+    "s08"
+  ],
+  "violation_ids": []
+}

@@ -1,0 +1,46 @@
+{
+  "kind": "stage1",
+  "date": "2026-11-19",
+  "golden": "grounding-v1.json",
+  "cases": 46,
+  "verifier_calls": 0,
+  "false_supported": [
+    "u16",
+    "u17",
+    "u18"
+  ],
+  "unlabelled_facts": [],
+  "flagged_opinions": [],
+  "supported_recall": 0.842,
+  "supported_missed": [
+    "s17",
+    "s18",
+    "s19"
+  ],
+  "stage1_reasons": {
+    "u01": "number_mismatch",
+    "u02": "number_mismatch",
+    "u03": "number_mismatch",
+    "u04": "number_mismatch",
+    "u05": "name_mismatch",
+    "u06": "name_mismatch",
+    "u07": "number_mismatch",
+    "u08": "negation_mismatch",
+    "u09": "low_overlap",
+    "u10": "low_overlap",
+    "u11": "low_overlap",
+    "u12": "number_mismatch",
+    "u13": "number_mismatch",
+    "u14": "number_mismatch",
+    "u15": "low_overlap",
+    "u16": null,
+    "u17": null,
+    "u18": null,
+    "u19": "name_mismatch",
+    "u20": "low_overlap",
+    "u21": "no_evidence",
+    "u22": "low_overlap",
+    "u23": "number_mismatch",
+    "u24": "low_overlap"
+  }
+}

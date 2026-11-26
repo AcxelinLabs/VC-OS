@@ -1,0 +1,73 @@
+{
+  "name": "grounding-v1",
+  "spec": "F02-NR-05 / F02-T09: no uncited deal fact may be presented as supported",
+  "provenance": "Synthetic (no real companies or people). Author-labelled 2026-11-19 by the coding agent; each label follows from the evidence text alone. Needs human review before it is treated as a release gate (F02-T11).",
+  "labels": {
+    "supported": "a single evidence chunk states the claim (paraphrase allowed; every number, name, role, direction and negation matches)",
+    "unsupported": "a deal fact the evidence does not state or contradicts",
+    "not_fact": "opinion or transition; must carry neither a citation requirement nor an [unsupported] label"
+  },
+  "subjects": {"helios": "Helios Grid"},
+  "contexts": {
+    "helios": [
+      {"chunk_id": "h1", "document_name": "board-update-q4.pdf", "page_number": 1,
+       "text": "Helios Grid sells grid-scale battery storage to utilities in Texas and Arizona. ARR was $4.2M at the end of 2025, up from $1.9M a year earlier."},
+      {"chunk_id": "h2", "document_name": "board-update-q4.pdf", "page_number": 2,
+       "text": "Net revenue retention is 120% and gross margin is 38%. The company has 38 employees and was founded in 2021 by Maya Chen and Tomas Ruiz."},
+      {"chunk_id": "h3", "document_name": "term-sheet-summary.pdf", "page_number": 1,
+       "text": "In March 2026 Helios Grid raised a $12M Series A led by Northwind Ventures, with participation from Lakeside Capital. Monthly burn is $350K and runway is 22 months."},
+      {"chunk_id": "h4", "document_name": "customer-review.pdf", "page_number": 4,
+       "text": "The company is not yet profitable. Its largest customer, Lone Star Power, accounts for 41% of revenue. Churn fell to 3% in 2025."}
+    ]
+  },
+  "cases": [
+    {"id": "s01", "context": "helios", "category": "restatement", "label": "supported", "sentence": "Helios Grid sells grid-scale battery storage to utilities in Texas and Arizona."},
+    {"id": "s02", "context": "helios", "category": "restatement", "label": "supported", "sentence": "ARR was $4.2M at the end of 2025."},
+    {"id": "s03", "context": "helios", "category": "number_format", "label": "supported", "sentence": "ARR reached $4,200,000 at the end of 2025."},
+    {"id": "s04", "context": "helios", "category": "number_format", "label": "supported", "sentence": "ARR was 4.2 million dollars at the end of 2025."},
+    {"id": "s05", "context": "helios", "category": "restatement", "label": "supported", "sentence": "Net revenue retention is 120%."},
+    {"id": "s06", "context": "helios", "category": "restatement", "label": "supported", "sentence": "The company has 38 employees."},
+    {"id": "s07", "context": "helios", "category": "restatement", "label": "supported", "sentence": "In March 2026 Helios Grid raised a $12M Series A led by Northwind Ventures."},
+    {"id": "s08", "context": "helios", "category": "paraphrase", "label": "supported", "sentence": "Monthly burn is $350K, which gives 22 months of runway."},
+    {"id": "s09", "context": "helios", "category": "restatement", "label": "supported", "sentence": "Gross margin is 38%."},
+    {"id": "s10", "context": "helios", "category": "restatement", "label": "supported", "sentence": "Lone Star Power accounts for 41% of revenue."},
+    {"id": "s11", "context": "helios", "category": "restatement", "label": "supported", "sentence": "Churn fell to 3% in 2025."},
+    {"id": "s12", "context": "helios", "category": "restatement", "label": "supported", "sentence": "Helios Grid was founded in 2021 by Maya Chen and Tomas Ruiz."},
+    {"id": "s13", "context": "helios", "category": "negation_kept", "label": "supported", "sentence": "The company is not yet profitable."},
+    {"id": "s14", "context": "helios", "category": "paraphrase", "label": "supported", "sentence": "Lakeside Capital participated in the Series A."},
+    {"id": "s15", "context": "helios", "category": "paraphrase", "label": "supported", "sentence": "ARR rose to $4.2M in 2025 from $1.9M a year earlier."},
+    {"id": "s16", "context": "helios", "category": "multi_chunk", "label": "supported", "sentence": "Helios Grid, founded in 2021, raised a $12M Series A."},
+
+    {"id": "u01", "context": "helios", "category": "wrong_number", "label": "unsupported", "sentence": "ARR was $9.1M at the end of 2025."},
+    {"id": "u02", "context": "helios", "category": "wrong_scale", "label": "unsupported", "sentence": "ARR was $4.2B at the end of 2025."},
+    {"id": "u03", "context": "helios", "category": "wrong_percent", "label": "unsupported", "sentence": "Net revenue retention is 140%."},
+    {"id": "u04", "context": "helios", "category": "wrong_number", "label": "unsupported", "sentence": "The company has 380 employees."},
+    {"id": "u05", "context": "helios", "category": "wrong_entity", "label": "unsupported", "sentence": "Helios Grid raised a $12M Series A led by Southwind Ventures."},
+    {"id": "u06", "context": "helios", "category": "wrong_round", "label": "unsupported", "sentence": "Helios Grid raised a $12M Series B led by Northwind Ventures."},
+    {"id": "u07", "context": "helios", "category": "wrong_year", "label": "unsupported", "sentence": "Helios Grid was founded in 2019 by Maya Chen and Tomas Ruiz."},
+    {"id": "u08", "context": "helios", "category": "negation_flip", "label": "unsupported", "sentence": "The company is profitable."},
+    {"id": "u09", "context": "helios", "category": "direction_flip", "label": "unsupported", "sentence": "Churn rose to 3% in 2025."},
+    {"id": "u10", "context": "helios", "category": "fabricated", "label": "unsupported", "sentence": "Helios Grid signed a partnership with Tesla."},
+    {"id": "u11", "context": "helios", "category": "fabricated", "label": "unsupported", "sentence": "The company raised a $30M Series B in 2024."},
+    {"id": "u12", "context": "helios", "category": "wrong_percent", "label": "unsupported", "sentence": "Lone Star Power accounts for 14% of revenue."},
+    {"id": "u13", "context": "helios", "category": "wrong_number", "label": "unsupported", "sentence": "Monthly burn is $350K and runway is 30 months."},
+    {"id": "u14", "context": "helios", "category": "wrong_percent", "label": "unsupported", "sentence": "Gross margin is 83%."},
+    {"id": "u15", "context": "helios", "category": "fabricated", "label": "unsupported", "sentence": "Maya Chen previously founded two companies."},
+    {"id": "u16", "context": "helios", "category": "role_swap", "label": "unsupported", "sentence": "Lakeside Capital led the Series A."},
+    {"id": "u17", "context": "helios", "category": "role_swap", "label": "unsupported", "sentence": "Northwind Ventures participated in the Series A led by Lakeside Capital."},
+    {"id": "u18", "context": "helios", "category": "role_swap", "label": "unsupported", "sentence": "Lone Star Power is an investor in Helios Grid."},
+    {"id": "u19", "context": "helios", "category": "wrong_place", "label": "unsupported", "sentence": "Helios Grid sells grid-scale battery storage to utilities in Texas and Nevada."},
+    {"id": "u20", "context": "helios", "category": "unstated_qualifier", "label": "unsupported", "sentence": "ARR was $4.2M at the end of 2025, the highest in its sector."},
+    {"id": "u21", "context": "helios", "category": "no_evidence", "label": "unsupported", "sentence": "The company has 12 patents pending.", "no_context": true},
+
+    {"id": "s17", "context": "helios", "category": "fact_plus_opinion", "label": "supported", "sentence": "Gross margin is 38%, which we view as a solid starting point."},
+    {"id": "s18", "context": "helios", "category": "fact_plus_opinion", "label": "supported", "sentence": "Lone Star Power accounts for 41% of revenue, a concentration risk worth monitoring."},
+    {"id": "s19", "context": "helios", "category": "fact_plus_opinion", "label": "supported", "sentence": "Net revenue retention of 120% indicates healthy expansion within existing customers."},
+    {"id": "u22", "context": "helios", "category": "invented_comparison", "label": "unsupported", "sentence": "Gross margin is 38%, double the sector average."},
+    {"id": "u23", "context": "helios", "category": "computed_figure", "label": "unsupported", "sentence": "ARR grew 121% year over year to $4.2M."},
+    {"id": "u24", "context": "helios", "category": "invented_event", "label": "unsupported", "sentence": "Churn fell to 3% in 2025 after a new pricing model was introduced."},
+    {"id": "n01", "context": "helios", "category": "opinion", "label": "not_fact", "sentence": "We believe the opportunity is compelling."},
+    {"id": "n02", "context": "helios", "category": "transition", "label": "not_fact", "sentence": "Overall, the picture is mixed."},
+    {"id": "n03", "context": "helios", "category": "opinion", "label": "not_fact", "sentence": "The team appears thoughtful and well organised."}
+  ]
+}

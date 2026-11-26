@@ -1,0 +1,121 @@
+# VC-OS CI (specs SYS-T01, F01-T13).
+# Lint gate + every suite (shared + 13 services) against real Postgres 16, Kafka, Qdrant,
+# Neo4j and Redis, in strict mode (no skipped tests). Also verifies the Alembic
+# migrations (upgrade / RLS / check / downgrade) on a throwaway Postgres.
+# CORRECTION 2026-11-19: this workflow is OUT OF DATE and would fail. Since 2026-11-18 the suites
+# require LIVE providers (rules R-EV-07/08): VCOS_LIVE_TESTS=1, a real ANTHROPIC_API_KEY and TAVILY_API_KEY
+# (repository secrets), Ollama with llama3.2 + nomic-embed-text, an S3-compatible store, and the e2e
+# stack (Keycloak + rag/memo/financial/portfolio services, tools/ci/agent_e2e_stack.ps1). Without them
+# live tests skip and the strict run fails. The dummy key below is no longer valid. Open task F02-T11.
+# Status: written 2026-11-15; NOT yet run on GitHub — this project is not in a git
+# repository yet, so the first run's URL and counts are still to be recorded.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vcosadmin
+          POSTGRES_PASSWORD: ci_only_password
+          POSTGRES_DB: vcos
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U vcosadmin -d vcos" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ["6379:6379"]
+      qdrant:
+        image: qdrant/qdrant:v1.20.0   # matches qdrant-client 1.20 (query_points), 2026-11-19
+        ports: ["6333:6333"]
+      neo4j:
+        image: neo4j:5.20-community
+        env:
+          NEO4J_AUTH: neo4j/ci_only_password
+        ports: ["7687:7687"]
+      kafka:
+        image: apache/kafka:3.8.0
+        env:
+          KAFKA_NODE_ID: "1"
+          KAFKA_PROCESS_ROLES: broker,controller
+          KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+          KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://localhost:9092
+          KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+          KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+          KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+          KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+          KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+          KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+          KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+          KAFKA_NUM_PARTITIONS: "1"
+        ports: ["9092:9092"]
+
+    env:
+      ANTHROPIC_API_KEY: ci-dummy-key-tests-mock-all-model-calls
+      OTEL_SDK_DISABLED: "true"
+      AWS_ACCESS_KEY_ID: testing
+      AWS_SECRET_ACCESS_KEY: testing
+      VCOS_TEST_DATABASE_URL: postgresql+asyncpg://vcosadmin:ci_only_password@localhost:5432/vcos
+      VCOS_TEST_KAFKA_BOOTSTRAP: localhost:9092
+      VCOS_TEST_QDRANT: localhost:6333
+      VCOS_TEST_NEO4J: bolt://localhost:7687
+      VCOS_TEST_NEO4J_PASSWORD: ci_only_password
+      VCOS_TEST_REDIS: redis://localhost:6379/0
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install shared, all services and test tools
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e "./shared[dev]"
+          for svc in services/*/; do pip install -e "$svc"; done
+          pip install "pytest-httpx>=0.30.0" "aiosqlite>=0.20.0" "moto[s3]>=5.0.0" "ruff>=0.4.0"
+
+      - name: Database setup (roles, migrations as vcos_owner, grants, checks)
+        env:
+          VCOS_DB_ADMIN_URL: postgresql+asyncpg://vcosadmin:ci_only_password@localhost:5432/vcos
+          VCOS_DB_OWNER_PASSWORD: ci_owner_password
+          VCOS_SVC_DB_PASSWORD: ci_svc_password
+          VCOS_ERASER_DB_PASSWORD: ci_eraser_password
+        run: python tools/db/setup_database.py
+
+      - name: Wait for Kafka and Neo4j
+        run: |
+          python - <<'EOF'
+          import time
+          from kafka import KafkaAdminClient
+          from neo4j import GraphDatabase
+          deadline = time.time() + 180
+          while True:
+              try:
+                  KafkaAdminClient(bootstrap_servers="localhost:9092").close()
+                  GraphDatabase.driver("bolt://localhost:7687", auth=("neo4j", "ci_only_password")).verify_connectivity()
+                  break
+              except Exception as exc:
+                  if time.time() > deadline:
+                      raise
+                  time.sleep(3)
+          EOF
+
+      - name: Lint + all suites (strict — no skipped tests)
+        run: python tools/ci/run_tests.py --strict
+
+      - name: Migration round trip (upgrade, RLS catalog, alembic check, downgrade)
+        shell: pwsh
+        run: ./tools/db/verify_migrations.ps1 -Python (Get-Command python).Source

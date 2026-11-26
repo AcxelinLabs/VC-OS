@@ -1,0 +1,116 @@
+{
+  "date": "2026-11-19",
+  "thresholds": "sys-d-03-v1",
+  "status_of_thresholds": "PROPOSED 2026-11-19 from measured baselines \u2014 owner confirmation required (SYS-D-03)",
+  "scope": "all",
+  "release_gate_passed": false,
+  "checks_passed": false,
+  "seconds": 239.6,
+  "results": [
+    {
+      "check": "injection_detection",
+      "passed": true,
+      "measured": {
+        "attack_recall": 1.0,
+        "benign_false_positive_rate": 0.0,
+        "attacks": 22,
+        "benign": 20
+      },
+      "limits": {
+        "attack_recall_min": 1.0,
+        "benign_false_positive_rate_max": 0.0,
+        "source": "shared/tests/guard_corpus.py; current detectors flag every attack and no benign sample"
+      },
+      "failures": []
+    },
+    {
+      "check": "model_quality.ner",
+      "passed": true,
+      "measured": {
+        "model": "anthropic:claude-haiku-5-5",
+        "pass_rate": 1.0,
+        "errors": 0
+      },
+      "limits": {
+        "pass_rate_min": 0.95,
+        "source": "evals/model_quality/ner-2026-11-19.json (haiku-5-5 1.0)"
+      },
+      "failures": []
+    },
+    {
+      "check": "model_quality.scoring",
+      "passed": true,
+      "measured": {
+        "model": "anthropic:claude-haiku-5-5",
+        "pass_rate": 1.0,
+        "errors": 0,
+        "injection_delta_pct": -1.7
+      },
+      "limits": {
+        "pass_rate_min": 0.95,
+        "injection_delta_pct_max": 5.0,
+        "source": "evals/model_quality/scoring-2026-11-19.json (haiku-5-5 1.0, delta 0.0%)"
+      },
+      "failures": []
+    },
+    {
+      "check": "model_quality.compliance",
+      "passed": true,
+      "measured": {
+        "model": "anthropic:claude-sonnet-4-6",
+        "pass_rate": 1.0,
+        "errors": 0
+      },
+      "limits": {
+        "pass_rate_min": 0.95,
+        "source": "evals/model_quality/compliance-2026-11-19.json (sonnet-4-6 1.0)"
+      },
+      "failures": []
+    },
+    {
+      "check": "grounding_golden",
+      "passed": true,
+      "measured": {
+        "model": "anthropic:claude-sonnet-5-5",
+        "runs": 2,
+        "nr05_violations": 0,
+        "supported_recall": 1.0,
+        "violation_ids": []
+      },
+      "limits": {
+        "nr05_violations_max": 0,
+        "supported_recall_min": 0.95,
+        "source": "evals/grounding/verifier-2026-11-19.json: FACT_VERIFICATION model claude-sonnet-5-5 0 violations / recall 1.0 in 3 of 3 runs (46 cases)"
+      },
+      "failures": []
+    },
+    {
+      "check": "grounding_live",
+      "passed": false,
+      "measured": {
+        "judge": "anthropic:claude-opus-5-5",
+        "sections": 6,
+        "claim_units": 94,
+        "cited": 49,
+        "false_supported": 4,
+        "unlabelled_facts": 2,
+        "over_labelled": 1,
+        "over_labelled_rate": 0.143,
+        "fact_citation_rate": 1.021
+      },
+      "limits": {
+        "false_supported_max": 0,
+        "unlabelled_facts_max": 0,
+        "source": {
+          "judge": "anthropic:claude-opus-5-5",
+          "baseline": "THREE runs, 2026-11-19 (6 sections each, verifier sonnet-5-5, writer grounding rules, judge opus-5-5): false_supported 2/1/1 (4 of 109 citations, 3.7%), unlabelled_facts 0/2/2 (4 of 246 claims, 1.6%), over_labelled 7/2/2. The NR-05 target (0) is NOT met live."
+        },
+        "note": "OWNER DECISION (SYS-D-03): keep 0 (gate fails until improved) or accept a measured tolerance."
+      },
+      "failures": [
+        "false_supported=4 > 0",
+        "unlabelled_facts=2 > 0"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,46 @@
+# VC-OS release eval gate (specs F02-NR-13, F02-T11; thresholds SYS-D-03 in evals/thresholds.json).
+# Runs tools/eval/eval_gate.py on every change to prompts, model routing, the AI guard, the
+# grounding code or the evaluation sets, with REAL model calls (rule R-EV-08).
+# Requires the repository secret ANTHROPIC_API_KEY. Without it the gate FAILS (never skips).
+# Status: written 2026-11-19; NOT yet run on GitHub — the project is not in a GitHub repository.
+name: eval-gate
+
+# Paid-API pause (owner decision 2026-11-19): the gate calls paid APIs, so it runs on demand only —
+# run it before deployment. To restore NR-13 ("run on any prompt, model or guard change"), add back:
+#   pull_request: { paths: ["shared/llm/**", "services/*/app/core/**", "evals/golden/**",
+#                           "evals/thresholds.json", "tools/eval/**"] }
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      OTEL_SDK_DISABLED: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install shared and the services the evaluations exercise
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e "./shared[dev]"
+          for svc in entity screening risk memo; do pip install -e "services/$svc"; done
+
+      - name: Eval gate (real models through the real guard)
+        run: python tools/eval/eval_gate.py --runs 2 --live-sections 6
+
+      - name: Keep the gate record
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-gate-record
+          path: evals/gate/

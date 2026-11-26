@@ -1,0 +1,61 @@
+{
+  "date": "2026-11-18",
+  "prometheus": "prom/prometheus:v2.52.0",
+  "rules": "infrastructure/docker/prometheus/rules/vcos-ai.rules.yml",
+  "expected": [
+    "VcosGuardBlockedContent",
+    "VcosGuardCrossTenantSignal",
+    "VcosGuardInjectionDetected",
+    "VcosWebSearchNoKey",
+    "VcosWebSearchErrors"
+  ],
+  "firing": [
+    {
+      "alert": "VcosGuardCrossTenantSignal",
+      "severity": "critical",
+      "purpose": "observability.check",
+      "guard": "tenant",
+      "code": "foreign_item_dropped",
+      "status": null,
+      "activeAt": "2026-11-19T05:59:36.885323073Z"
+    },
+    {
+      "alert": "VcosGuardBlockedContent",
+      "severity": "warning",
+      "purpose": "observability.check",
+      "guard": null,
+      "code": null,
+      "status": null,
+      "activeAt": "2026-11-19T05:59:34.885323073Z"
+    },
+    {
+      "alert": "VcosGuardInjectionDetected",
+      "severity": "warning",
+      "purpose": "observability.check",
+      "guard": null,
+      "code": null,
+      "status": null,
+      "activeAt": "2026-11-19T05:59:36.885323073Z"
+    },
+    {
+      "alert": "VcosWebSearchNoKey",
+      "severity": "critical",
+      "purpose": "observability.check",
+      "guard": null,
+      "code": null,
+      "status": null,
+      "activeAt": "2026-11-19T05:59:36.924849429Z"
+    },
+    {
+      "alert": "VcosWebSearchErrors",
+      "severity": "warning",
+      "purpose": "observability.check",
+      "guard": null,
+      "code": null,
+      "status": null,
+      "activeAt": "2026-11-19T05:59:36.924849429Z"
+    }
+  ],
+  "missing": [],
+  "passed": true
+}

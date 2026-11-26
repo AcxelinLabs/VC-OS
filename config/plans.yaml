@@ -1,0 +1,29 @@
+# VC-OS founder plans (specs F06; owner decisions 2026-11-26). The ONLY place plan limits live.
+# Loaded and validated by shared/billing/plans.py.
+#
+#   window_days   quota window: rolling, not calendar months (F06-NR-07)
+#   limits        reviews allowed per window, per action. An F05 feedback memo is the only counted action.
+#                 null = NOT SET by the owner yet → the plan cannot be bought and is never assigned.
+#   mode          free | subscription (monthly, Stripe) | one_time (Stripe, valid for valid_days)
+#   price_env     the .env variable holding the Stripe TEST price id (created by tools/billing/stripe_setup.py)
+#   amount_usd    list price (Slide 14), used only by the setup script to create the test price
+version: "2026-11-26.1"
+window_days: 30
+plans:
+  free:
+    title: Free
+    mode: free
+    limits: {improvement_memo: 3}          # Slide 14: 3 deck reviews
+  pro:
+    title: Pro
+    mode: subscription
+    amount_usd: 49
+    price_env: STRIPE_PRICE_PRO
+    limits: {improvement_memo: null}       # owner sets the number before launch
+  launch:
+    title: Launch
+    mode: one_time
+    amount_usd: 199
+    valid_days: 365
+    price_env: STRIPE_PRICE_LAUNCH
+    limits: {improvement_memo: null}       # owner sets the number before launch

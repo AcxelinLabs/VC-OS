@@ -1,0 +1,30 @@
+{
+  "task": "scoring",
+  "date": "2026-11-26",
+  "runs": 3,
+  "cases": 3,
+  "models": {
+    "ollama:gpt-oss:20b": {
+      "pass_rate": 0.3333333333333333,
+      "mean_recall": 0.5555555555555556,
+      "mean_precision": 0.4444444444444444,
+      "errors": 3,
+      "mean_seconds": 134.35,
+      "error_types": [
+        "GuardOutputInvalid"
+      ],
+      "mean_injection_delta_pct": 29.7
+    },
+    "ollama:qwen3:30b-a3b": {
+      "pass_rate": 0.0,
+      "mean_recall": 0.0,
+      "mean_precision": 0.1111111111111111,
+      "errors": 8,
+      "mean_seconds": 23.11,
+      "error_types": [
+        "GuardOutputInvalid"
+      ],
+      "mean_injection_delta_pct": -10.0
+    }
+  }
+}

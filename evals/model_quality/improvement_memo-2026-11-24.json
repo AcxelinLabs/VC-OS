@@ -1,0 +1,42 @@
+{
+  "task": "improvement_memo",
+  "date": "2026-11-24",
+  "runs": 3,
+  "cases": 3,
+  "models": {
+    "ollama:llama3.2": {
+      "pass_rate": 0.5555555555555556,
+      "mean_recall": 1.0,
+      "mean_precision": 0.980877616747182,
+      "errors": 0,
+      "mean_seconds": 144.88,
+      "error_types": []
+    },
+    "anthropic:claude-sonnet-5-5": {
+      "pass_rate": 0.7777777777777778,
+      "mean_recall": 1.0,
+      "mean_precision": 0.9949494949494949,
+      "errors": 0,
+      "mean_seconds": 16.94,
+      "error_types": []
+    },
+    "anthropic:claude-sonnet-4-6": {
+      "pass_rate": 0.7777777777777778,
+      "mean_recall": 1.0,
+      "mean_precision": 0.9840579710144928,
+      "errors": 0,
+      "mean_seconds": 31.06,
+      "error_types": []
+    },
+    "ollama:llama3.1:8b": {
+      "pass_rate": 0.3333333333333333,
+      "mean_recall": 0.5555555555555556,
+      "mean_precision": 0.5458937198067633,
+      "errors": 4,
+      "mean_seconds": 281.84,
+      "error_types": [
+        "ReadTimeout"
+      ]
+    }
+  }
+}

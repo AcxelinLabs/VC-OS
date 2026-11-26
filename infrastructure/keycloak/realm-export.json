@@ -1,0 +1,340 @@
+{
+  "realm": "vc-os",
+  "displayName": "VC-OS",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": true,
+  "actionTokenGeneratedByUserLifespan": 43200,
+  "loginTheme": "vcos",
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "admin",
+        "description": "Full platform access"
+      },
+      {
+        "name": "partner",
+        "description": "Approve memos, view all fund data"
+      },
+      {
+        "name": "analyst",
+        "description": "Create startups, trigger diligence"
+      },
+      {
+        "name": "viewer",
+        "description": "Read-only access to approved content"
+      },
+      {
+        "name": "platform_operator",
+        "description": "VC-OS platform operator: may run tenant erasure (F01-T11). Only for users of the platform tenant."
+      },
+      {
+        "name": "platform_admin",
+        "description": "VC-OS platform (SaaS operator) admin: tenant registry and platform cost (F29). Only for users of the platform tenant."
+      },
+      {
+        "name": "platform_viewer",
+        "description": "VC-OS platform viewer: read-only tenant registry and platform cost (F29). Only for users of the platform tenant."
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "vc-os-api",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "changeme_dev",
+      "standardFlowEnabled": true,
+      "serviceAccountsEnabled": true,
+      "directAccessGrantsEnabled": true,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:3001/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost:3001"
+      ],
+      "protocolMappers": [
+        {
+          "name": "tenant-id-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "vc-os-frontend",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "serviceAccountsEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*",
+        "http://localhost:3001/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost:3001"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "tenant-id-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "vcos-iam-admin",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "dev-only-iam-admin-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "redirectUris": [],
+      "webOrigins": []
+    },
+    {
+      "clientId": "vc-os-startup",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "serviceAccountsEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/startup/*",
+        "http://localhost:3001/startup/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000",
+        "http://localhost:3001"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "tenant-id-mapper",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "tenant_id",
+            "claim.name": "tenant_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ],
+      "name": "VC-OS founder app"
+    }
+  ],
+  "users": [
+    {
+      "username": "admin@vcfund.com",
+      "email": "admin@vcfund.com",
+      "enabled": true,
+      "firstName": "Admin",
+      "lastName": "User",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "admin123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "admin"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "fund-demo"
+        ]
+      },
+      "emailVerified": true
+    },
+    {
+      "username": "partner@vcfund.com",
+      "email": "partner@vcfund.com",
+      "enabled": true,
+      "firstName": "Partner",
+      "lastName": "User",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "partner123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "partner"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "fund-demo"
+        ]
+      },
+      "emailVerified": true
+    },
+    {
+      "username": "analyst@vcfund.com",
+      "email": "analyst@vcfund.com",
+      "enabled": true,
+      "firstName": "Analyst",
+      "lastName": "User",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "analyst123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "analyst"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "fund-demo"
+        ]
+      },
+      "emailVerified": true
+    },
+    {
+      "username": "analyst@otherfund.com",
+      "email": "analyst@otherfund.com",
+      "enabled": true,
+      "firstName": "Other Fund",
+      "lastName": "Analyst",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "OtherFund-dev-only-2026",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "analyst"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "fund-other"
+        ]
+      },
+      "emailVerified": true
+    },
+    {
+      "username": "service-account-vcos-iam-admin",
+      "enabled": true,
+      "serviceAccountClientId": "vcos-iam-admin",
+      "clientRoles": {
+        "realm-management": [
+          "view-users",
+          "query-users",
+          "manage-users",
+          "view-realm"
+        ]
+      }
+    },
+    {
+      "username": "platform-admin@vcos.local",
+      "email": "platform-admin@vcos.local",
+      "enabled": true,
+      "firstName": "Platform",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "platform123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "platform_admin"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "vcos-platform"
+        ]
+      },
+      "emailVerified": true
+    },
+    {
+      "username": "platform-viewer@vcos.local",
+      "email": "platform-viewer@vcos.local",
+      "enabled": true,
+      "firstName": "Platform",
+      "lastName": "Viewer",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "platform123",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "platform_viewer"
+      ],
+      "attributes": {
+        "tenant_id": [
+          "vcos-platform"
+        ]
+      },
+      "emailVerified": true
+    }
+  ],
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "subComponents": {},
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}, \"username-prohibited-characters\": {}, \"up-username-not-idn-homograph\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"email\", \"displayName\": \"${email}\", \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"required\": {\"roles\": [\"user\"]}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"tenant_id\", \"displayName\": \"Tenant\", \"validations\": {\"length\": {\"max\": 255}}, \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false}], \"groups\": [{\"name\": \"user-metadata\", \"displayHeader\": \"User metadata\", \"displayDescription\": \"Attributes, which refer to user metadata\"}]}"
+          ]
+        }
+      }
+    ]
+  },
+  "registrationEmailAsUsername": true,
+  "verifyEmail": true,
+  "failureFactor": 10,
+  "smtpServer": {
+    "host": "${KC_SMTP_HOST:mailpit}",
+    "port": "${KC_SMTP_PORT:1025}",
+    "from": "${KC_SMTP_FROM:no-reply@vcos.local}",
+    "fromDisplayName": "VC-OS",
+    "auth": "${KC_SMTP_AUTH:false}",
+    "user": "${KC_SMTP_USER:}",
+    "password": "${KC_SMTP_PASSWORD:}",
+    "ssl": "${KC_SMTP_SSL:false}",
+    "starttls": "${KC_SMTP_STARTTLS:false}"
+  }
+}

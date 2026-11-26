@@ -1,0 +1,95 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "IAM Service (Project M)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8001", "--reload"],
+      "port": 8001
+    },
+    {
+      "name": "Eval Service (Project L)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002", "--reload"],
+      "port": 8002
+    },
+    {
+      "name": "Ingestion Service (Project A)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8003", "--reload"],
+      "port": 8003
+    },
+    {
+      "name": "Entity Service (Project B)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8004", "--reload"],
+      "port": 8004
+    },
+    {
+      "name": "RAG Service (Project C)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8005", "--reload"],
+      "port": 8005
+    },
+    {
+      "name": "Screening Service (Project E)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8006", "--reload"],
+      "port": 8006
+    },
+    {
+      "name": "Market Intel Service (Project F)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8007", "--reload"],
+      "port": 8007
+    },
+    {
+      "name": "Financial Service (Project G)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8008", "--reload"],
+      "port": 8008
+    },
+    {
+      "name": "Memo Service (Project H)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8009", "--reload"],
+      "port": 8009
+    },
+    {
+      "name": "Portfolio Service (Project I)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8010", "--reload"],
+      "port": 8010
+    },
+    {
+      "name": "Risk Service (Project J)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8011", "--reload"],
+      "port": 8011
+    },
+    {
+      "name": "Approval Service (Project K)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8012", "--reload"],
+      "port": 8012
+    },
+    {
+      "name": "Agent Runtime Service (Project D)",
+      "runtimeExecutable": "python",
+      "runtimeArgs": ["-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8013", "--reload"],
+      "port": 8013
+    },
+    {
+      "name": "Frontend (Next.js)",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "Infrastructure (Docker Compose)",
+      "runtimeExecutable": "docker",
+      "runtimeArgs": ["compose", "-f", "docker-compose.infra.yml", "up", "-d"],
+      "port": 5432
+    }
+  ]
+}
